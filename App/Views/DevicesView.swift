@@ -109,6 +109,8 @@ struct DevicesView: View {
 /// Who made Glowstrip, with a link to their GitHub.
 private struct AboutSection: View {
   private static let githubURL = URL(string: "https://github.com/TheDoctor200")!
+  /// Keeps the GitHub mark in step with the text size.
+  @ScaledMetric(relativeTo: .body) private var markSize = 20.0
 
   private var version: String {
     let info = Bundle.main.infoDictionary
@@ -138,7 +140,15 @@ private struct AboutSection: View {
       LabeledContent("Made by", value: "TheDoctor200")
       Link(destination: Self.githubURL) {
         HStack {
-          Label("TheDoctor200 on GitHub", systemImage: "chevron.left.forwardslash.chevron.right")
+          Label {
+            Text("TheDoctor200 on GitHub")
+          } icon: {
+            Image("GitHubMark")
+              .resizable()
+              .scaledToFit()
+              .frame(width: markSize, height: markSize)
+              .accessibilityHidden(true)
+          }
           Spacer()
           Image(systemName: "arrow.up.right")
             .font(.footnote.weight(.semibold))
