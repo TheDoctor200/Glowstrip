@@ -29,6 +29,16 @@ final class LightDevice: Identifiable {
   /// The color the strip is showing, for the interface.
   var displayColor: RGB
 
+  // Hao Deng mesh controllers
+  /// A mesh name and password from the person, for controllers set up in the Hao Deng app.
+  var meshName: String?
+  var meshPassword: String?
+  /// The controller's broadcast address, which encrypts its commands.
+  var meshAddressBytes: [UInt8]?
+  var meshAddress: UInt16 = 0
+  /// The controller turned down the mesh login.
+  var isLocked = false
+
   /// The controller's own dimmer may be below 100% after a built-in effect.
   @ObservationIgnored var needsBrightnessReset = true
   /// Controllers ignore colors while off, and one may have been switched off with its remote.
@@ -49,7 +59,20 @@ final class LightDevice: Identifiable {
 
   var name: String {
     if let customName, !customName.trimmingCharacters(in: .whitespaces).isEmpty { return customName }
+    // Mesh controllers advertise their mesh name, which isn't a friendly name.
+    if detectedFamily == .haoDeng { return "Hao Deng Light" }
     return advertisedName.isEmpty ? "LED Strip" : advertisedName
+  }
+
+  /// The login for a Hao Deng controller: the person's details, else the advertised mesh name and factory password.
+  var loginName: String {
+    if let meshName, !meshName.isEmpty { return meshName }
+    return advertisedName.isEmpty ? TelinkMesh.defaultName : advertisedName
+  }
+
+  var loginPassword: String {
+    if let meshPassword, !meshPassword.isEmpty { return meshPassword }
+    return TelinkMesh.defaultPassword
   }
 
   var family: ControllerFamily {
@@ -60,6 +83,7 @@ final class LightDevice: Identifiable {
 
   var statusText: String {
     if isUnsupported { return "Not a supported controller" }
+    if isLocked { return "Locked to a Hao Deng account" }
     switch connection {
     case .connected: return isOn ? "Connected" : "Off"
     case .connecting: return "Connecting…"
@@ -82,13 +106,18 @@ final class LightDevice: Identifiable {
     var displayColor: RGB
     /// Set by earlier versions for virtual strips, which are no longer kept.
     var isDemo: Bool?
+    var meshName: String?
+    var meshPassword: String?
+    var meshAddressBytes: [UInt8]?
+    var meshAddress: UInt16?
   }
 
   var saved: Saved {
     Saved(
       id: id, name: advertisedName, customName: customName, detectedFamily: detectedFamily,
       familyOverride: familyOverride, colorOrder: colorOrder, isIncluded: isIncluded,
-      autoConnect: autoConnect, displayColor: displayColor
+      autoConnect: autoConnect, displayColor: displayColor, meshName: meshName, meshPassword: meshPassword,
+      meshAddressBytes: meshAddressBytes, meshAddress: meshAddress
     )
   }
 
@@ -100,16 +129,31 @@ final class LightDevice: Identifiable {
     customName = saved.customName
     familyOverride = saved.familyOverride
     autoConnect = saved.autoConnect
+    meshName = saved.meshName
+    meshPassword = saved.meshPassword
+    meshAddressBytes = saved.meshAddressBytes
+    meshAddress = saved.meshAddress ?? 0
   }
 }
 
 /// A controller seen nearby that hasn't been added yet.
 struct NearbyDevice: Identifiable, Equatable {
   let id: UUID
+  /// The advertised name. For Hao Deng mesh controllers this is the mesh name.
   var name: String
   var rssi: Int
   var family: ControllerFamily?
   var isLikelyLED: Bool
+  var mesh: MeshInfo?
+
+  struct MeshInfo: Equatable {
+    var addressBytes: [UInt8]
+    var meshAddress: UInt16
+  }
+
+  var displayName: String {
+    family == .haoDeng ? "Hao Deng Light" : name
+  }
 
   /// Signal strength from 0 to 1, for signal bars.
   var signal: Double {

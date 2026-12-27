@@ -73,6 +73,10 @@ final class BluetoothManager {
   func add(_ found: NearbyDevice) -> LightDevice {
     if let existing = device(found.id) { return existing }
     let device = LightDevice(id: found.id, name: found.name, detectedFamily: found.family)
+    if let mesh = found.mesh {
+      device.meshAddressBytes = mesh.addressBytes
+      device.meshAddress = mesh.meshAddress
+    }
     devices.append(device)
     nearby.removeAll { $0.id == found.id }
     save()
@@ -92,7 +96,14 @@ final class BluetoothManager {
   func connect(_ device: LightDevice) {
     device.autoConnect = true
     device.isUnsupported = false
+    device.isLocked = false
     guard let central, central.state == .poweredOn else { return }
+    if device.family == .haoDeng, device.meshAddressBytes == nil {
+      // Its commands are encrypted with the address it broadcasts, so find that first.
+      device.connection = .searching
+      scanForMeshAddresses()
+      return
+    }
     let peripheral = peripherals[device.id] ?? central.retrievePeripherals(withIdentifiers: [device.id]).first
     guard let peripheral else {
       device.connection = .searching
@@ -139,6 +150,49 @@ final class BluetoothManager {
     for device in devices where device.autoConnect && device.connection != .connected {
       connect(device)
     }
+  }
+
+  /// Updates a Hao Deng login and tries connecting with it.
+  func updateMeshLogin(_ device: LightDevice, name: String?, password: String?) {
+    device.meshName = name?.trimmingCharacters(in: .whitespaces)
+    device.meshPassword = password
+    save()
+    if let peripheral = links[device.id]?.peripheral, peripheral.state != .disconnected {
+      central?.cancelPeripheralConnection(peripheral)
+    }
+    connect(device)
+  }
+
+  private var needsMeshAddresses: Bool {
+    devices.contains { $0.family == .haoDeng && $0.meshAddressBytes == nil && $0.autoConnect }
+  }
+
+  private func scanForMeshAddresses() {
+    guard let central, central.state == .poweredOn, !central.isScanning else { return }
+    central.scanForPeripherals(withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: false])
+  }
+
+  private func beginMeshLogin(_ device: LightDevice, link: Link) {
+    guard let pair = link.pair else { return }
+    var random = [UInt8](repeating: 0, count: 8)
+    for index in random.indices { random[index] = UInt8.random(in: 0...255) }
+    link.loginRandom = random
+    link.loginName = device.loginName
+    link.loginPassword = device.loginPassword
+    let packet = TelinkMesh.pairPacket(name: link.loginName, password: link.loginPassword, random: random)
+    link.peripheral.writeValue(packet, for: pair, type: .withResponse)
+  }
+
+  private func finishMeshLogin(_ device: LightDevice, link: Link, reply: [UInt8]) {
+    guard let key = TelinkMesh.sessionKey(name: link.loginName, password: link.loginPassword, random: link.loginRandom, reply: reply) else {
+      // The controller turned the login down; don't keep retrying until the person changes it.
+      device.isLocked = true
+      device.connection = .disconnected
+      central?.cancelPeripheralConnection(link.peripheral)
+      return
+    }
+    link.sessionKey = key
+    markReady(device, link: link)
   }
 
   // MARK: - Sending
@@ -201,6 +255,11 @@ final class BluetoothManager {
     if family == .zengge {
       frame = LEDCommand.zenggeWrap(frame, sequence: link.sequence)
       link.sequence &+= 1
+    } else if family == .haoDeng {
+      guard let key = link.sessionKey, let address = device.meshAddressBytes,
+        let packet = TelinkMesh.commandPacket(frame, sessionKey: key, address: address, destination: device.meshAddress)
+      else { return }
+      frame = packet
     }
     link.peripheral.writeValue(frame, for: write, type: link.writeType)
     link.lastWrite = now
@@ -250,20 +309,30 @@ final class BluetoothManager {
     let advertisedName = (advertisement[CBAdvertisementDataLocalNameKey] as? String) ?? peripheral.name ?? ""
     let name = advertisedName.trimmingCharacters(in: .whitespacesAndNewlines)
 
+    let manufacturer = advertisement[CBAdvertisementDataManufacturerDataKey] as? Data
+    let mesh = TelinkMesh.advertisement(from: manufacturer)
+
     if let device = device(id) {
       if rssi < 0 { device.rssi = rssi }
+      if let mesh, device.meshAddressBytes != mesh.address || device.meshAddress != mesh.meshAddress {
+        device.meshAddressBytes = mesh.address
+        device.meshAddress = mesh.meshAddress
+        if device.detectedFamily == nil { device.detectedFamily = .haoDeng }
+        save()
+      }
       if device.connection == .searching, device.autoConnect { connect(device) }
+      if !wantsScan, !needsMeshAddresses { central?.stopScan() }
       return
     }
 
     let services = (advertisement[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID]) ?? []
-    let manufacturer = advertisement[CBAdvertisementDataManufacturerDataKey] as? Data
     let isLikely = LEDIdentification.isLikelyLED(name: name, services: services, manufacturerData: manufacturer)
     guard isLikely || (showsAllDevices && !name.isEmpty) else { return }
 
     let entry = NearbyDevice(
       id: id, name: name.isEmpty ? "LED Controller" : name, rssi: rssi < 0 ? rssi : -90,
-      family: LEDIdentification.guessFamily(fromName: name), isLikelyLED: isLikely
+      family: LEDIdentification.guessFamily(fromName: name, manufacturerData: manufacturer), isLikelyLED: isLikely,
+      mesh: mesh.map { NearbyDevice.MeshInfo(addressBytes: $0.address, meshAddress: $0.meshAddress) }
     )
     if let index = nearby.firstIndex(where: { $0.id == id }) {
       nearby[index] = entry
@@ -304,8 +373,13 @@ final class BluetoothManager {
       links[id] = nil
       return
     }
-    guard device.autoConnect, !device.isUnsupported, central?.state == .poweredOn else {
+    guard device.autoConnect, !device.isUnsupported, !device.isLocked, central?.state == .poweredOn else {
       device.connection = .disconnected
+      return
+    }
+    if device.family == .haoDeng, device.meshAddressBytes == nil {
+      device.connection = .searching
+      scanForMeshAddresses()
       return
     }
     // Reconnect automatically whenever the strip comes back into range.
@@ -349,21 +423,58 @@ final class BluetoothManager {
     if let notify = match.notify, !notify.properties.isDisjoint(with: [.notify, .indicate]) {
       peripheral.setNotifyValue(true, for: notify)
     }
+    if let pair = match.pair {
+      guard device.meshAddressBytes != nil else {
+        // Disconnect until its advertisement shows the address that encrypts its commands.
+        device.connection = .searching
+        central?.cancelPeripheralConnection(peripheral)
+        return
+      }
+      link.pair = pair
+      beginMeshLogin(device, link: link)
+      return
+    }
+    markReady(device, link: link)
+  }
+
+  private func markReady(_ device: LightDevice, link: Link) {
     link.readyAt = ProcessInfo.processInfo.systemUptime + device.family.setupDelay
     link.queue = LEDCommand.handshake(family: device.family)
     device.connection = .connected
+    device.isLocked = false
     device.isOn = true
     device.needsBrightnessReset = true
     device.needsPowerOn = true
     save()
     onDeviceReady?(device)
-    schedulePump(id, after: device.family.setupDelay)
+    schedulePump(device.id, after: device.family.setupDelay)
   }
 
-  fileprivate func didWrite(_ peripheral: CBPeripheral) {
+  fileprivate func didWrite(_ peripheral: CBPeripheral, characteristic: CBCharacteristic, failed: Bool) {
     guard let link = links[peripheral.identifier] else { return }
+    if characteristic.uuid == TelinkMesh.pairCharacteristic {
+      guard let device = device(peripheral.identifier) else { return }
+      if failed {
+        finishMeshLogin(device, link: link, reply: [])
+        return
+      }
+      // The controller needs a moment before its reply can be read.
+      Task { @MainActor [weak self] in
+        try? await Task.sleep(for: .milliseconds(300))
+        guard let link = self?.links[peripheral.identifier], let pair = link.pair, link.sessionKey == nil else { return }
+        link.peripheral.readValue(for: pair)
+      }
+      return
+    }
     link.isAwaitingAck = false
     schedulePump(peripheral.identifier, after: 0)
+  }
+
+  fileprivate func didRead(_ peripheral: CBPeripheral, characteristic: CBCharacteristic) {
+    guard characteristic.uuid == TelinkMesh.pairCharacteristic, let link = links[peripheral.identifier],
+      link.sessionKey == nil, let device = device(peripheral.identifier)
+    else { return }
+    finishMeshLogin(device, link: link, reply: characteristic.value.map(Array.init) ?? [])
   }
 
   fileprivate func readyToWrite(_ peripheral: CBPeripheral) {
@@ -385,6 +496,12 @@ private final class Link {
   var isScheduled = false
   var isAwaitingAck = false
   var sequence: UInt8 = 0
+  // Hao Deng mesh login
+  var pair: CBCharacteristic?
+  var loginRandom: [UInt8] = []
+  var loginName = ""
+  var loginPassword = ""
+  var sessionKey: [UInt8]?
 
   init(peripheral: CBPeripheral) {
     self.peripheral = peripheral
@@ -397,6 +514,8 @@ private final class Link {
     queue = []
     stream = nil
     isAwaitingAck = false
+    pair = nil
+    sessionKey = nil
   }
 }
 
@@ -438,7 +557,12 @@ private final class DelegateProxy: NSObject, CBCentralManagerDelegate, CBPeriphe
   }
 
   func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
-    MainActor.assumeIsolated { owner?.didWrite(peripheral) }
+    let failed = error != nil
+    MainActor.assumeIsolated { owner?.didWrite(peripheral, characteristic: characteristic, failed: failed) }
+  }
+
+  func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
+    MainActor.assumeIsolated { owner?.didRead(peripheral, characteristic: characteristic) }
   }
 
   func peripheralIsReady(toSendWriteWithoutResponse peripheral: CBPeripheral) {

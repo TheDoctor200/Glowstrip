@@ -9,6 +9,7 @@ An iPhone app for controlling Bluetooth RGB LED strips, such as 5050 and 2835 4-
 - **107 effects** in 8 categories: built-in, ambient, nature, party, holidays, scenes, relax and music (pulses to sound through the microphone)
 - **Several strips at once**: choose which strips follow the controls; they reconnect automatically
 - Color order fix for strips that show the wrong colors (RGB, GRB, BRG and more)
+- 8 app icons to choose from
 
 ## Supported controllers
 
@@ -23,8 +24,11 @@ Glowstrip recognizes these Bluetooth controllers automatically:
 | BJ_LED | MohuanLED |
 | Keepsmile | Keepsmile |
 | LEDnetWF | Magic Home, Zengge |
+| Hao Deng Mesh | Hao Deng |
 
 Close the controller's original app before connecting, since most controllers accept only one connection at a time. If a strip doesn't respond, choose its controller type in the strip's settings.
+
+New Hao Deng mesh controllers connect by themselves. One that was already set up in the Hao Deng app only accepts that app's mesh password: enter it in the strip's settings, or reset the controller to factory settings.
 
 ## Install
 

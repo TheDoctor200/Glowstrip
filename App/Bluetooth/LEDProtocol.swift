@@ -3,7 +3,7 @@ import Foundation
 
 /// The command languages spoken by common Bluetooth LED strip controllers.
 enum ControllerFamily: String, Codable, CaseIterable, Identifiable, Sendable {
-  case elk, melk, keepsmileClassic, triones, ledble, bjled, keepsmile, zengge
+  case elk, melk, keepsmileClassic, triones, ledble, bjled, keepsmile, zengge, haoDeng
 
   var id: String { rawValue }
 
@@ -17,6 +17,7 @@ enum ControllerFamily: String, Codable, CaseIterable, Identifiable, Sendable {
     case .bjled: "MohuanLED (BJ_LED)"
     case .keepsmile: "Keepsmile"
     case .zengge: "Magic Home (LEDnetWF)"
+    case .haoDeng: "Hao Deng Mesh"
     }
   }
 
@@ -25,6 +26,7 @@ enum ControllerFamily: String, Codable, CaseIterable, Identifiable, Sendable {
     switch self {
     case .triones: 0.03
     case .ledble, .zengge: 0.05
+    case .haoDeng: 0.06
     default: 0.04
     }
   }
@@ -34,13 +36,14 @@ enum ControllerFamily: String, Codable, CaseIterable, Identifiable, Sendable {
     switch self {
     case .zengge: 0.5
     case .ledble: 0.3
+    case .haoDeng: 0.1
     default: 0.05
     }
   }
 
   var hasHardwareBrightness: Bool {
     switch self {
-    case .elk, .melk, .keepsmileClassic, .ledble: true
+    case .elk, .melk, .keepsmileClassic, .ledble, .haoDeng: true
     default: false
     }
   }
@@ -137,6 +140,9 @@ enum LEDCommand {
       bytes = on ? [0x5B, 0xF0, 0x00, 0xB5] : [0x5B, 0x0F, 0x00, 0xB5]
     case .zengge:
       return [checksummed(on ? [0x71, 0x23, 0x0F] : [0x71, 0x24, 0x0F])]
+    case .haoDeng:
+      // Mesh commands are an opcode and its parameters; they're encrypted when sent.
+      bytes = on ? [0xD0, 0xFF, 0x01, 0x01] : [0xD0, 0xFF, 0x01, 0x00]
     }
     return [Data(bytes)]
   }
@@ -151,6 +157,7 @@ enum LEDCommand {
     case .bjled: return Data([0x69, 0x96, 0x05, 0x02, r, g, b])
     case .keepsmile: return Data([0x5A, 0x00, 0x01, r, g, b, 0x00, 0x64, 0x00, 0xA5])
     case .zengge: return checksummed([0x31, r, g, b, 0x00, 0x00, 0x0F])
+    case .haoDeng: return Data([0xE2, 0xFF, 0x60, r, g, b])
     }
   }
 
@@ -162,6 +169,8 @@ enum LEDCommand {
     case .melk: return Data([0x7E, 0x04, 0x01, level, 0xFF, 0x00, 0xFF, 0x00, 0xEF])
     case .keepsmileClassic: return Data([0x7E, 0x04, 0x01, level, 0xFF, 0xFF, 0xFF, 0x00, 0xEF])
     case .ledble: return Data([0x7E, 0xFF, 0x01, level, 0x00, 0xFF, 0xFF, 0xFF, 0xEF])
+    // Sets the level of both the color and white channels.
+    case .haoDeng: return Data([0xD0, 0xFF, 0x02, level, 0x03])
     default: return nil
     }
   }
@@ -190,6 +199,10 @@ enum LEDCommand {
     case .zengge:
       guard let code = effect.trionesCode else { return nil }
       return [checksummed([0x61, code, delay, 0x0F])]
+    case .haoDeng:
+      // The same 20 effects as Triones, numbered from 1, then speed (lower is faster) and level.
+      guard let code = effect.trionesCode else { return nil }
+      return [Data([0xED, 0xFF, code - 0x24, delay, 100])]
     default:
       return nil
     }
@@ -234,6 +247,8 @@ enum LEDIdentification {
     var family: ControllerFamily
     var write: CBCharacteristic
     var notify: CBCharacteristic?
+    /// Where Hao Deng mesh controllers take their login.
+    var pair: CBCharacteristic?
   }
 
   private static let knownServices: Set<CBUUID> = Set(
@@ -243,20 +258,23 @@ enum LEDIdentification {
   private static let namePrefixes = [
     "ELK", "MELK", "BLEDOM", "XSL-", "CLK-", "DUOCO", "LEDBLE", "LEDBLUE", "TRIONES", "QHM", "DREAM",
     "FLASH", "HAPPY", "ZJ-", "BJ_LED", "MOHUAN", "KS03", "KS04", "LEDNETWF", "IOTWF", "IOTB", "LED",
+    "ZENGGEMESH",
   ]
 
   static func isLikelyLED(name: String, services: [CBUUID], manufacturerData: Data?) -> Bool {
     let upper = name.uppercased()
     if namePrefixes.contains(where: { upper.hasPrefix($0) }) || upper.contains("LED") { return true }
-    if services.contains(where: { knownServices.contains($0) }) { return true }
+    if services.contains(where: { knownServices.contains($0) || $0 == TelinkMesh.service }) { return true }
+    if TelinkMesh.advertisement(from: manufacturerData) != nil { return true }
     // Magic Home controllers advertise company IDs 0x5A00–0x5AFF.
     if let data = manufacturerData, data.count >= 2, data[data.startIndex + 1] == 0x5A { return true }
     return false
   }
 
   /// A best guess from the advertised name, before connecting.
-  static func guessFamily(fromName name: String) -> ControllerFamily? {
+  static func guessFamily(fromName name: String, manufacturerData: Data? = nil) -> ControllerFamily? {
     let upper = name.uppercased()
+    if upper == "ZENGGEMESH" || TelinkMesh.advertisement(from: manufacturerData) != nil { return .haoDeng }
     if upper.hasPrefix("MELK") { return .melk }
     if upper.hasPrefix("KS03-") || upper.hasPrefix("KS04-") { return .keepsmileClassic }
     if upper.hasPrefix("KS0") { return .keepsmile }
@@ -285,6 +303,11 @@ enum LEDIdentification {
     }
     let upper = name.uppercased()
 
+    if let write = characteristics.first(where: { $0.uuid == TelinkMesh.commandCharacteristic }),
+      let pair = characteristics.first(where: { $0.uuid == TelinkMesh.pairCharacteristic })
+    {
+      return Match(family: .haoDeng, write: write, notify: nil, pair: pair)
+    }
     if let write = find("FF01", in: "FFFF") {
       return Match(family: .zengge, write: write, notify: find("FF02"))
     }

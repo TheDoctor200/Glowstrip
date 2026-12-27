@@ -168,7 +168,7 @@ private struct NearbyRow: View {
           .foregroundStyle(.tint)
           .frame(width: 40, height: 40)
         VStack(alignment: .leading, spacing: 2) {
-          Text(device.name)
+          Text(device.displayName)
             .font(.body.weight(.semibold))
           Text(device.family?.title ?? (device.isLikelyLED ? "LED controller" : "Unknown device"))
             .font(.caption)
@@ -184,7 +184,7 @@ private struct NearbyRow: View {
       .contentShape(.rect)
     }
     .buttonStyle(.plain)
-    .accessibilityLabel("Add \(device.name)")
+    .accessibilityLabel("Add \(device.displayName)")
     .accessibilityValue("\(device.family?.title ?? "Unknown type"), signal \(Int(device.signal * 100)) percent")
   }
 }
@@ -195,6 +195,8 @@ struct DeviceDetailView: View {
   @Environment(LightController.self) private var lights
   @Environment(\.dismiss) private var dismiss
   @State private var name = ""
+  @State private var meshName = ""
+  @State private var meshPassword = ""
   @State private var isConfirmingRemoval = false
   @State private var testColor: String?
 
@@ -271,6 +273,22 @@ struct DeviceDetailView: View {
         Text("If the strip shows the wrong colors, tap a test color and change the order until the strip matches.")
       }
 
+      if device.family == .haoDeng {
+        Section {
+          TextField("Mesh Name", text: $meshName, prompt: Text(device.advertisedName.isEmpty ? TelinkMesh.defaultName : device.advertisedName))
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+          SecureField("Mesh Password", text: $meshPassword, prompt: Text("Factory password"))
+          Button("Connect with These Details", systemImage: "key.fill") {
+            lights.bluetooth.updateMeshLogin(device, name: meshName, password: meshPassword)
+          }
+        } header: {
+          Text("Hao Deng Login")
+        } footer: {
+          Text("New Hao Deng controllers connect by themselves. One that was set up in the Hao Deng app only accepts that app’s mesh password: enter it here, or reset the controller to factory settings.")
+        }
+      }
+
       Section {
         Picker(
           "Controller Type",
@@ -302,7 +320,11 @@ struct DeviceDetailView: View {
     }
     .navigationTitle(device.name)
     .navigationBarTitleDisplayMode(.inline)
-    .onAppear { name = device.customName ?? device.advertisedName }
+    .onAppear {
+      name = device.customName ?? device.name
+      meshName = device.meshName ?? ""
+      meshPassword = device.meshPassword ?? ""
+    }
     .onDisappear { lights.endColorTest(on: device) }
     .confirmationDialog("Remove \(device.name)?", isPresented: $isConfirmingRemoval, titleVisibility: .visible) {
       Button("Remove Strip", role: .destructive) {
