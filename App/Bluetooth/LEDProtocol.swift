@@ -21,6 +21,26 @@ enum ControllerFamily: String, Codable, CaseIterable, Identifiable, Sendable {
     }
   }
 
+  /// The apps these controllers usually come with, to help people recognize theirs.
+  var appNames: String {
+    switch self {
+    case .elk: "duoCo Strip, Lotus Lamp X"
+    case .melk: "Magic Lantern"
+    case .keepsmileClassic: "Keepsmile, models named KS03- or KS04-"
+    case .triones: "HappyLighting, Magic Light"
+    case .ledble: "LED+LAMP"
+    case .bjled: "MohuanLED"
+    case .keepsmile: "Keepsmile"
+    case .zengge: "Magic Home, Zengge"
+    case .haoDeng: "Hao Deng"
+    }
+  }
+
+  /// Every family, most common first.
+  static let byPopularity: [ControllerFamily] = [
+    .elk, .triones, .haoDeng, .zengge, .ledble, .bjled, .keepsmile, .keepsmileClassic, .melk,
+  ]
+
   /// The shortest gap between writes the controller reliably accepts.
   var minimumWriteInterval: TimeInterval {
     switch self {

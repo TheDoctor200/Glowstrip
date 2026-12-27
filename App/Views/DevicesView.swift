@@ -66,8 +66,27 @@ struct DevicesView: View {
             isOn: Binding(get: { bluetooth.showsAllDevices }, set: { bluetooth.setShowsAllDevices($0) })
           )
         } footer: {
-          Text("Works with strips that use the duoCo Strip, Lotus Lamp X, HappyLighting, Magic Light, LED+LAMP, MohuanLED, Keepsmile or Magic Home apps. Turn on Show All if your controller has an unusual name.")
+          Text("Turn this on if your controller has an unusual name.")
         }
+
+        Section {
+          ForEach(ControllerFamily.byPopularity) { family in
+            VStack(alignment: .leading, spacing: 2) {
+              Text(family.title)
+              Text(family.appNames)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 1)
+            .accessibilityElement(children: .combine)
+          }
+        } header: {
+          Text("Supported Controllers")
+        } footer: {
+          Text("Glowstrip controls 4-pin RGB strips, such as 5050 and 2835 LEDs, through these Bluetooth controllers. The apps listed are the ones they usually come with.")
+        }
+
+        AboutSection()
       }
       .navigationTitle("LED Strips")
       .navigationBarTitleDisplayMode(.inline)
@@ -84,6 +103,50 @@ struct DevicesView: View {
     }
     .onAppear { bluetooth.startScan() }
     .onDisappear { bluetooth.stopScan() }
+  }
+}
+
+/// Who made Glowstrip, with a link to their GitHub.
+private struct AboutSection: View {
+  private static let githubURL = URL(string: "https://github.com/TheDoctor200")!
+
+  private var version: String {
+    let info = Bundle.main.infoDictionary
+    let short = info?["CFBundleShortVersionString"] as? String ?? "1.0"
+    let build = info?["CFBundleVersion"] as? String ?? "1"
+    return "Version \(short) (\(build))"
+  }
+
+  var body: some View {
+    Section("About") {
+      HStack(spacing: 14) {
+        Image("IconPreview-Default")
+          .resizable()
+          .frame(width: 52, height: 52)
+          .clipShape(.rect(cornerRadius: 12, style: .continuous))
+          .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 2) {
+          Text("Glowstrip")
+            .font(.headline)
+          Text(version)
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+        }
+      }
+      .padding(.vertical, 2)
+      .accessibilityElement(children: .combine)
+      LabeledContent("Made by", value: "TheDoctor200")
+      Link(destination: Self.githubURL) {
+        HStack {
+          Label("TheDoctor200 on GitHub", systemImage: "chevron.left.forwardslash.chevron.right")
+          Spacer()
+          Image(systemName: "arrow.up.right")
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.tertiary)
+            .accessibilityHidden(true)
+        }
+      }
+    }
   }
 }
 
