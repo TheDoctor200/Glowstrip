@@ -10,6 +10,8 @@ An iPhone app for controlling Bluetooth RGB LED strips, such as 5050 and 2835 4-
 - **Music sync**: plays songs from your music library or Files and pulses the strips to every beat, even with the screen locked
 - **Mic sync**: reacts to sound in the room, using the controller's own microphone where it has one
 - **Several strips at once**: choose which strips follow the controls; they reconnect automatically
+- **Schedules** for every controller: several time profiles with an on time, an off time and the days they repeat on
+- **Refresh** button that checks and restores all Bluetooth connections at once
 - Color order fix for strips that show the wrong colors (RGB, GRB, BRG and more)
 - 8 app icons and your choice of accent color
 
@@ -26,11 +28,27 @@ Glowstrip recognizes these Bluetooth controllers automatically:
 | BJ_LED | MohuanLED |
 | Keepsmile | Keepsmile |
 | LEDnetWF | Magic Home, Zengge |
-| Hao Deng Mesh | Hao Deng |
+| Hao Deng Mesh | Hao Deng, Koopower |
+| ELK-BLEDOB | Lotus Lantern |
+| SP110E | LED Hue |
+| BanlanX SP602E, SP608E, SP611E, SP613E, SP614E, SP617E, SP620E, SP621E, SP623E, SP624E, SP630E – SP64AE | BanlanX |
+| Govee (Bluetooth lights) | Govee Home |
+| iDeal LED | iDeal LED |
+| Hello Fairy | Hello Fairy |
+| X Rocker | X Rocker chairs and desks |
+| DMRRBA | – |
+
+Support for the controllers from ELK-BLEDOB down follows public protocol documentation and hasn't been tested on every model. Please open an issue if yours doesn't respond.
 
 Close the controller's original app before connecting, since most controllers accept only one connection at a time. If a strip doesn't respond, choose its controller type in the strip's settings.
 
-New Hao Deng mesh controllers connect by themselves. One that was already set up in the Hao Deng app only accepts that app's mesh password: enter it in the strip's settings, or reset the controller to factory settings.
+New Hao Deng mesh controllers connect by themselves. One that's paired with the Hao Deng app only accepts that account's password. To use it in Glowstrip, choose Restore Factory Setting for it in the Hao Deng app, or switch its power on for 5 seconds and off again, 5 times in a row. Then tap Refresh.
+
+## Schedules
+
+ELK-BLEDOM and ELK-BLEDOB controllers have their own clock, so they switch even when Glowstrip is closed. They hold one time to turn on and one to turn off; with more profiles, Glowstrip stores whichever come next. A controller loses its clock when it's unplugged, and gets it back the next time Glowstrip connects.
+
+Other controllers can't keep time. Glowstrip switches them while it's running, and otherwise sends a notification that switches the strip with one tap.
 
 ## Install
 
@@ -41,3 +59,7 @@ Requires iOS 26 or later.
 ## Build from source
 
 Open `Glowstrip.xcodeproj` in Xcode 27 or later and run the **Glowstrip** scheme on your iPhone. Bluetooth doesn't work in the Simulator.
+
+## Credits
+
+Icons by [Phosphor Icons](https://phosphoricons.com), [MIT License](Licenses/Phosphor-Icons.txt).

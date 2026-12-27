@@ -23,6 +23,11 @@ struct DeviceBar: View {
             .buttonStyle(.plain)
             .glassEffect(.regular.tint(accent.opacity(0.55)).interactive(), in: .capsule)
           } else {
+            RefreshButton()
+              .frame(width: 40, height: 40)
+              .contentShape(.circle)
+              .buttonStyle(.plain)
+              .glassEffect(.regular.interactive(), in: .circle)
             ForEach(lights.devices) { device in
               DeviceChip(device: device) { onShowDevice(device) }
             }
@@ -45,9 +50,30 @@ struct DeviceBar: View {
   }
 }
 
+/// Checks and restores every Bluetooth connection.
+struct RefreshButton: View {
+  @Environment(LightController.self) private var lights
+
+  var body: some View {
+    let bluetooth = lights.bluetooth
+    Button { bluetooth.refresh() } label: {
+      TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !bluetooth.isRefreshing)) { context in
+        let turn = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1)
+        AppIcon("Refresh", size: 20)
+          .rotationEffect(.degrees(bluetooth.isRefreshing ? turn * 360 : 0))
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+    .disabled(bluetooth.isRefreshing || bluetooth.availability != .poweredOn)
+    .accessibilityLabel(bluetooth.isRefreshing ? "Refreshing Connections" : "Refresh Connections")
+    .sensoryFeedback(.impact(weight: .light), trigger: bluetooth.isRefreshing) { _, new in new }
+  }
+}
+
 private struct DeviceChip: View {
   let device: LightDevice
   var onShowDetails: () -> Void
+  @State private var isShowingSchedule = false
   @Environment(LightController.self) private var lights
   @Environment(\.appAccent) private var accent
 
@@ -72,8 +98,10 @@ private struct DeviceChip: View {
       Button("Identify", systemImage: "flashlight.on.fill") { lights.identify(device) }
         .disabled(!device.isReady)
       Divider()
+      Button("Schedule", image: .Icons.schedule, action: { isShowingSchedule = true })
       Button("Strip Settings", systemImage: "slider.horizontal.3", action: onShowDetails)
     }
+    .sheet(isPresented: $isShowingSchedule) { SchedulesView(only: device) }
   }
 }
 

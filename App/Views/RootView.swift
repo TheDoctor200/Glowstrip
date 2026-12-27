@@ -4,7 +4,7 @@ enum AppTab: Hashable {
   case light, effects, music, mic
 }
 
-/// The app's two tabs, and the strip screens they share.
+/// The app's tabs, and the strip screens they share.
 struct RootView: View {
   @Environment(LightController.self) private var lights
   @Environment(\.scenePhase) private var scenePhase
@@ -14,16 +14,16 @@ struct RootView: View {
 
   var body: some View {
     TabView(selection: $tab) {
-      Tab("Light", systemImage: "lightbulb.fill", value: AppTab.light) {
+      Tab("Light", image: "Icons/TabLight", value: AppTab.light) {
         LightView(onManageStrips: { sheet = .strips }, onShowStrip: { sheet = .strip($0.id) })
       }
-      Tab("Effects", systemImage: "sparkles", value: AppTab.effects) {
+      Tab("Effects", image: "Icons/TabEffects", value: AppTab.effects) {
         EffectsView(onManageStrips: { sheet = .strips }, onShowStrip: { sheet = .strip($0.id) })
       }
-      Tab("Music", systemImage: "music.note", value: AppTab.music) {
+      Tab("Music", image: "Icons/TabMusic", value: AppTab.music) {
         MusicView(onManageStrips: { sheet = .strips }, onShowStrip: { sheet = .strip($0.id) })
       }
-      Tab("Mic", systemImage: "microphone.fill", value: AppTab.mic) {
+      Tab("Mic", image: "Icons/TabMic", value: AppTab.mic) {
         MicView(onManageStrips: { sheet = .strips }, onShowStrip: { sheet = .strip($0.id) })
       }
     }

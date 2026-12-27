@@ -37,7 +37,11 @@ struct MusicView: View {
         Section {
           if music.songs.isEmpty {
             ContentUnavailableView {
-              Label("No Songs Yet", systemImage: "music.note.list")
+              Label {
+                Text("No Songs Yet")
+              } icon: {
+                AppIcon("Playlist", size: 52)
+              }
             } description: {
               Text("Add songs from your music library or Files, and your strips will pulse along.")
             } actions: {
@@ -108,9 +112,9 @@ struct MusicView: View {
   private var addMenu: some View {
     Menu {
       #if !targetEnvironment(simulator)
-      Button("From Music Library", systemImage: "music.note.list") { openLibrary() }
+      Button("From Music Library", image: .Icons.playlist) { openLibrary() }
       #endif
-      Button("From Files", systemImage: "folder") { isImportingFiles = true }
+      Button("From Files", image: .Icons.folder) { isImportingFiles = true }
     } label: {
       Label("Add Songs", systemImage: "plus")
     }
@@ -147,9 +151,7 @@ private struct NowPlayingPanel: View {
           RoundedRectangle(cornerRadius: 14, style: .continuous)
             .fill(LinearGradient(colors: [glow, glow.opacity(0.35)], startPoint: .topLeading, endPoint: .bottomTrailing))
             .overlay {
-              Image(systemName: "music.note")
-                .font(.title.weight(.semibold))
-                .foregroundStyle(.white)
+              SpinningRecord(isSpinning: lights.music.isPlaying)
             }
             .frame(width: 64, height: 64)
         }
@@ -192,17 +194,18 @@ private struct NowPlayingPanel: View {
       .disabled(music.current == nil)
 
       HStack(spacing: 48) {
-        Button("Previous", systemImage: "backward.fill") { music.previous() }
-          .font(.title2)
-        Button(music.isPlaying ? "Pause" : "Play", systemImage: music.isPlaying ? "pause.fill" : "play.fill") {
-          music.togglePlayback()
+        Button { music.previous() } label: { AppIcon("Previous", size: 28) }
+          .accessibilityLabel("Previous")
+        Button { music.togglePlayback() } label: {
+          AppIcon(music.isPlaying ? "Pause" : "Play", size: 44)
+            .id(music.isPlaying)
+            .transition(.scale(scale: 0.6).combined(with: .opacity))
         }
-        .font(.system(size: 36))
-        .contentTransition(.symbolEffect(.replace))
-        Button("Next", systemImage: "forward.fill") { music.next() }
-          .font(.title2)
+        .animation(.snappy(duration: 0.2), value: music.isPlaying)
+        .accessibilityLabel(music.isPlaying ? "Pause" : "Play")
+        Button { music.next() } label: { AppIcon("Next", size: 28) }
+          .accessibilityLabel("Next")
       }
-      .labelStyle(.iconOnly)
       .buttonStyle(.borderless)
       .disabled(music.songs.isEmpty)
     }
@@ -211,6 +214,34 @@ private struct NowPlayingPanel: View {
 
   private static func format(_ seconds: Double) -> String {
     Duration.seconds(seconds.rounded(.down)).formatted(.time(pattern: .minuteSecond))
+  }
+}
+
+/// A record that turns while music plays, and stops where it is.
+private struct SpinningRecord: View {
+  var isSpinning: Bool
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var angle = 0.0
+  @State private var startedAt: Date?
+
+  var body: some View {
+    TimelineView(.animation(minimumInterval: 1.0 / 30, paused: startedAt == nil)) { context in
+      AppIcon("Record", size: 46)
+        .foregroundStyle(.white)
+        .rotationEffect(.degrees(angle + turned(at: context.date)))
+    }
+    .onChange(of: isSpinning && !reduceMotion, initial: true) { _, spins in
+      if spins {
+        startedAt = .now
+      } else {
+        angle = (angle + turned(at: .now)).truncatingRemainder(dividingBy: 360)
+        startedAt = nil
+      }
+    }
+  }
+
+  private func turned(at date: Date) -> Double {
+    startedAt.map { max(date.timeIntervalSince($0), 0) * 120 } ?? 0
   }
 }
 
@@ -225,9 +256,8 @@ private struct SongRow: View {
       music.play(song)
     } label: {
       HStack(spacing: 12) {
-        Image(systemName: isCurrent && music.isPlaying ? "speaker.wave.2.fill" : "music.note")
+        AppIcon(isCurrent && music.isPlaying ? "Speaker" : "Notes", size: 22)
           .foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-          .symbolEffect(.variableColor.iterative, isActive: isCurrent && music.isPlaying)
           .frame(width: 24)
         VStack(alignment: .leading, spacing: 2) {
           Text(song.title)
@@ -317,7 +347,10 @@ struct MusicStylePicker: View {
     return Button {
       selection = style
     } label: {
-      Label(style.title, systemImage: style.symbol)
+      HStack(spacing: 7) {
+        AppIcon(style.icon, size: 18)
+        Text(style.title)
+      }
         .font(.subheadline.weight(.semibold))
         .foregroundStyle(isSelected ? Color.primary : Color.secondary)
         .padding(.horizontal, 13)

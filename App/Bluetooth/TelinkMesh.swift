@@ -1,4 +1,3 @@
-import CommonCrypto
 import CoreBluetooth
 import Foundation
 
@@ -14,26 +13,53 @@ enum TelinkMesh {
 
   static let service = CBUUID(string: "00010203-0405-0607-0809-0A0B0C0D1910")
   static let commandCharacteristic = CBUUID(string: "00010203-0405-0607-0809-0A0B0C0D1912")
+  static let statusCharacteristic = CBUUID(string: "00010203-0405-0607-0809-0A0B0C0D1911")
   static let pairCharacteristic = CBUUID(string: "00010203-0405-0607-0809-0A0B0C0D1914")
+
+  /// The mesh ID every Zengge controller uses, which is also where status requests are addressed.
+  static let meshID: UInt16 = 0x0211
 
   /// Telink's company ID (0x0211), as the little-endian bytes that open the manufacturer data.
   private static let companyID: [UInt8] = [0x11, 0x02]
+  /// Zengge puts the first two bytes of the controller's address where the company ID belongs.
+  private static let zenggePrefixes: [[UInt8]] = [[0x65, 0x08], [0x1D, 0xF8], [0x6D, 0xF8]]
 
   struct Advertisement {
     /// The low four bytes of the controller's address, least significant first.
     var address: [UInt8]
-    var meshAddress: UInt16
+    /// Only part of the broadcast carries the mesh address, so it can be missing.
+    var meshAddress: UInt16?
   }
 
-  /// Reads the controller's address and mesh address from its manufacturer data:
-  /// company ID (2), mesh ID (2), address (4), product (2), status (1), mesh address (2).
+  /// Reads the controller's address and mesh address from its manufacturer data.
+  ///
+  /// Controllers broadcast two blocks: a short one with company ID (2), mesh ID (2) and address (4),
+  /// and a long one that adds product (2), status (1) and mesh address (2). iOS reports either one,
+  /// or both joined together. In the short one, Zengge replaces the company ID with the start of the
+  /// controller's own address, so it differs between batches and can't be relied on.
   static func advertisement(from manufacturerData: Data?) -> Advertisement? {
-    guard let data = manufacturerData.map(Array.init), data.count >= 8, Array(data[0..<2]) == companyID else { return nil }
-    let meshAddress = data.count >= 13 ? UInt16(data[11]) | UInt16(data[12]) << 8 : 0
-    return Advertisement(address: Array(data[4..<8]), meshAddress: meshAddress)
+    guard let data = manufacturerData.map(Array.init), data.count >= 8 else { return nil }
+    let address = Array(data[4..<8])
+    let isJoined = data.count >= 21 && Array(data[8..<10]) == companyID && Array(data[12..<16]) == address
+    let start = Array(data[0..<2])
+    guard isJoined || start == companyID || Array(data[2..<4]) == companyID || zenggePrefixes.contains(start) else { return nil }
+    let long = isJoined ? Array(data[8...]) : (start == companyID ? data : [])
+    let meshAddress = long.count >= 13 ? UInt16(long[11]) | UInt16(long[12]) << 8 : nil
+    return Advertisement(address: address, meshAddress: meshAddress)
   }
 
   // MARK: Login
+
+  /// The name and password of lights that use Telink's own example settings.
+  static let genericLogin = (name: "telink_mesh1", password: "123")
+
+  /// Whether a mesh name was given to the controller by someone's app account, rather than in the factory.
+  static func isAccountName(_ name: String) -> Bool {
+    !name.isEmpty && name != defaultName && name != genericLogin.name
+  }
+
+  static let loginAccepted: UInt8 = 0x0D
+  static let loginRejected: UInt8 = 0x0E
 
   /// The packet written to the pair characteristic to start a login.
   static func pairPacket(name: String, password: String, random: [UInt8]) -> Data {
@@ -43,7 +69,7 @@ enum TelinkMesh {
 
   /// The session key from the controller's reply, which starts with 0x0D when the login succeeds.
   static func sessionKey(name: String, password: String, random: [UInt8], reply: [UInt8]) -> [UInt8]? {
-    guard reply.count >= 9, reply[0] == 0x0D else { return nil }
+    guard reply.count >= 9, reply[0] == loginAccepted else { return nil }
     return encrypt(key: nameXorPassword(name, password), random + Array(reply[1..<9]))
   }
 
@@ -95,15 +121,7 @@ enum TelinkMesh {
 
   /// AES-128 on one block. Telink reverses the byte order of the key, the input and the output.
   static func encrypt(key: [UInt8], _ value: [UInt8]) -> [UInt8] {
-    let keyBytes = Array(padded(key).reversed())
-    let input = Array(padded(value).reversed())
-    var output = [UInt8](repeating: 0, count: 16)
-    var moved = 0
-    let status = CCCrypt(
-      CCOperation(kCCEncrypt), CCAlgorithm(kCCAlgorithmAES), CCOptions(kCCOptionECBMode),
-      keyBytes, kCCKeySizeAES128, nil, input, 16, &output, 16, &moved
-    )
-    guard status == kCCSuccess else { return [UInt8](repeating: 0, count: 16) }
-    return output.reversed()
+    let output = AES128.encrypt(key: padded(key).reversed(), padded(value).reversed())
+    return output?.reversed() ?? [UInt8](repeating: 0, count: 16)
   }
 }

@@ -66,7 +66,7 @@ struct DevicesView: View {
             isOn: Binding(get: { bluetooth.showsAllDevices }, set: { bluetooth.setShowsAllDevices($0) })
           )
         } footer: {
-          Text("Turn this on if your controller has an unusual name.")
+          Text("Turn this on if your controller has an unusual name. If Glowstrip doesn’t recognize it, choose a Controller Type in the strip’s settings.")
         }
 
         Section {
@@ -99,6 +99,13 @@ struct DevicesView: View {
         ToolbarItem(placement: .confirmationAction) {
           Button("Done") { dismiss() }
         }
+        ToolbarItem(placement: .topBarLeading) {
+          RefreshButton()
+        }
+      }
+      .refreshable {
+        bluetooth.refresh()
+        while bluetooth.isRefreshing, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(200)) }
       }
     }
     .onAppear { bluetooth.startScan() }
@@ -142,6 +149,9 @@ private struct AboutSection: View {
       .padding(.vertical, 2)
       .accessibilityElement(children: .combine)
       LabeledContent("Made by", value: "TheDoctor200")
+      Link(destination: URL(string: "https://phosphoricons.com")!) {
+        LabeledContent("Icons by", value: "Phosphor Icons")
+      }
       issueLink("Report a Bug", systemImage: "ladybug.fill", template: "bug_report.yml")
       issueLink("Request a Controller", systemImage: "antenna.radiowaves.left.and.right", template: "controller_request.yml")
       Link(destination: Self.githubURL) {
@@ -269,7 +279,7 @@ private struct NearbyRow: View {
         VStack(alignment: .leading, spacing: 2) {
           Text(device.displayName)
             .font(.body.weight(.semibold))
-          Text(device.family?.title ?? (device.isLikelyLED ? "LED controller" : "Unknown device"))
+          Text(device.isPairedWithHaoDeng ? "Paired with the Hao Deng app" : device.family?.title ?? (device.isLikelyLED ? "LED controller" : "Unknown device"))
             .font(.caption)
             .foregroundStyle(.secondary)
         }
@@ -318,6 +328,18 @@ struct DeviceDetailView: View {
           .disabled(!device.isReady)
       } footer: {
         Text("Strips that follow the main controls change with the color wheel, brightness and effects.")
+      }
+
+      Section {
+        NavigationLink {
+          StripScheduleView(device: device)
+        } label: {
+          LabeledContent {
+            Text(device.schedules.filter(\.isEnabled).isEmpty ? "Off" : "\(device.schedules.filter(\.isEnabled).count) on")
+          } label: {
+            Label { Text("Schedule") } icon: { AppIcon("Schedule", size: 22) }
+          }
+        }
       }
 
       Section("Status") {
@@ -384,7 +406,9 @@ struct DeviceDetailView: View {
         } header: {
           Text("Hao Deng Login")
         } footer: {
-          Text("New Hao Deng controllers connect by themselves. One that was set up in the Hao Deng app only accepts that app’s mesh password: enter it here, or reset the controller to factory settings.")
+          Text(device.isPairedWithHaoDeng
+            ? "This controller is paired with the Hao Deng app and only accepts that account’s password. To use it here, choose Restore Factory Setting for it in the Hao Deng app, or switch its power on for 5 seconds and off again, 5 times in a row. Then tap Refresh."
+            : "New Hao Deng controllers connect by themselves. A mesh name and password are only needed for one that’s paired with the Hao Deng app.")
         }
       }
 
@@ -399,7 +423,7 @@ struct DeviceDetailView: View {
           }
         }
       } footer: {
-        Text("Glowstrip recognizes your controller automatically. Choose a type only if the strip doesn’t respond.")
+        Text("Glowstrip recognizes your controller automatically. Choose a type only if it’s unknown or the strip doesn’t respond, and try others until it does.")
       }
 
       Section {

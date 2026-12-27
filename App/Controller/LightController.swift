@@ -47,6 +47,7 @@ final class LightController {
   let bluetooth: BluetoothManager
   let audio = AudioMonitor()
   let music = MusicPlayer()
+  @ObservationIgnored private(set) lazy var schedule = ScheduleRunner(lights: self)
 
   @ObservationIgnored private var hasInteracted = false
   @ObservationIgnored private var hardwareEffectDevices: Set<UUID> = []
@@ -104,6 +105,7 @@ final class LightController {
       guard let self, self.syncsMusic else { return }
       if !self.isMusicSyncing { self.startMusicSync() }
     }
+    schedule.start()
   }
 
   // MARK: Derived values
@@ -245,8 +247,29 @@ final class LightController {
     persist()
   }
 
+  /// Switches one strip because its schedule says so. If it isn't connected, that happens once it is.
+  /// With `isDone`, the controller already switched by itself and only the app has to catch up.
+  func applySchedule(_ on: Bool, to device: LightDevice, isDone: Bool = false) {
+    if on, device.isIncluded, !isOn {
+      // The main controls were off; they're needed again now that one of their strips is on.
+      for other in targets where other.id != device.id { other.isOn = false }
+      isOn = true
+    }
+    if isDone {
+      device.isOn = on
+      device.scheduledPower = nil
+    } else {
+      setPower(on, for: device)
+      device.scheduledPower = device.isReady ? nil : on
+    }
+    if device.isIncluded, !targets.contains(where: \.isOn) { isOn = false }
+    updateEffectLoop()
+    persist()
+  }
+
   func setPower(_ on: Bool, for device: LightDevice) {
     device.isOn = on
+    device.scheduledPower = nil
     if device.isReady {
       device.needsPowerOn = false
       bluetooth.enqueue(LEDCommand.power(on, family: device.family), to: device)
@@ -427,7 +450,7 @@ final class LightController {
 
   private func updateEffectLoop() {
     let needsLoop = isOn && (activeEffect.map { !$0.isStatic } ?? false)
-      && targets.contains { $0.isReady && !hardwareEffectDevices.contains($0.id) }
+      && targets.contains { $0.isReady && $0.isOn && !hardwareEffectDevices.contains($0.id) }
     if needsLoop {
       if effectTask == nil {
         effectTask = Task { @MainActor [weak self] in
@@ -501,6 +524,7 @@ final class LightController {
   func forget(_ device: LightDevice) {
     hardwareEffectDevices.remove(device.id)
     controllerMicDevices.remove(device.id)
+    schedule.forget(device)
     bluetooth.forget(device)
     updateEffectLoop()
   }
@@ -516,8 +540,7 @@ final class LightController {
   }
 
   func setFamilyOverride(_ family: ControllerFamily?, for device: LightDevice) {
-    device.familyOverride = family
-    bluetooth.save()
+    bluetooth.setFamilyOverride(family, for: device)
   }
 
   /// Flashes a strip so it's easy to tell which one it is.
@@ -555,12 +578,26 @@ final class LightController {
 
   /// The microphone stops while the app is in the background, so music effects restart it on return.
   func resumeAfterBackground() {
+    schedule.runDueEvents()
+    for device in devices { schedule.storeTimers(in: device, setsClock: true) }
     guard isMicSyncing else { return }
     audio.stop()
     updateMicrophone()
   }
 
   private func deviceBecameReady(_ device: LightDevice) {
+    schedule.runDueEvents()
+    schedule.storeTimers(in: device, setsClock: true)
+    if let power = device.scheduledPower {
+      setPower(power, for: device)
+      updateEffectLoop()
+      return
+    }
+    // A strip that was switched off on its own stays off when it comes back.
+    if !device.isOn {
+      bluetooth.enqueue(LEDCommand.power(false, family: device.family), to: device)
+      return
+    }
     // Leave strips alone on launch; once the person is controlling them, bring returning strips in sync.
     guard device.isIncluded, hasInteracted else { return }
     if !isOn {

@@ -6,6 +6,7 @@ struct LightView: View {
   var onManageStrips: () -> Void
   var onShowStrip: (LightDevice) -> Void
   @State private var isShowingAppearance = false
+  @State private var isShowingSchedules = false
 
   var body: some View {
     NavigationStack {
@@ -29,8 +30,15 @@ struct LightView: View {
           Button("Appearance", systemImage: "paintbrush.pointed.fill") { isShowingAppearance = true }
         }
         ToolbarItem(placement: .topBarTrailing) {
+          Button("Schedule", image: .Icons.schedule) { isShowingSchedules = true }
+        }
+        ToolbarSpacer(.fixed, placement: .topBarTrailing)
+        ToolbarItem(placement: .topBarTrailing) {
           PowerButton()
         }
+      }
+      .sheet(isPresented: $isShowingSchedules) {
+        SchedulesView()
       }
       .sheet(isPresented: $isShowingAppearance) {
         AppearanceView()

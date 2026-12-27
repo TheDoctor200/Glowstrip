@@ -48,13 +48,14 @@ enum MusicStyle: String, CaseIterable, Identifiable, Sendable {
     }
   }
 
-  var symbol: String {
+  /// The name of the style's `AppIcon`.
+  var icon: String {
     switch self {
-    case .pulse: "waveform"
-    case .spectrum: "rainbow"
-    case .disco: "party.popper.fill"
-    case .strobe: "bolt.fill"
-    case .mellow: "headphones"
+    case .pulse: "Pulse"
+    case .spectrum: "Equalizer"
+    case .disco: "DiscoBall"
+    case .strobe: "Lightning"
+    case .mellow: "Waves"
     }
   }
 

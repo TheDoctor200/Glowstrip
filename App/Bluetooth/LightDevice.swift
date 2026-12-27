@@ -36,8 +36,19 @@ final class LightDevice: Identifiable {
   /// The controller's broadcast address, which encrypts its commands.
   var meshAddressBytes: [UInt8]?
   var meshAddress: UInt16 = 0
-  /// The controller turned down the mesh login.
+  /// The controller turned down every mesh login.
   var isLocked = false
+  /// Which of `logins` to use next.
+  @ObservationIgnored var loginAttempt = 0
+
+  // Schedule
+  var schedules: [ScheduleProfile] = []
+  /// Up to when the schedule has been carried out, to catch up on what was missed.
+  @ObservationIgnored var scheduleCheckedAt = Date.now
+  /// Whether Glowstrip has stored times in the controller, and so has to clear them again.
+  @ObservationIgnored var hasStoredTimers = false
+  /// What the schedule wants from the strip as soon as it's connected.
+  @ObservationIgnored var scheduledPower: Bool?
 
   /// The controller's own dimmer may be below 100% after a built-in effect.
   @ObservationIgnored var needsBrightnessReset = true
@@ -64,15 +75,23 @@ final class LightDevice: Identifiable {
     return advertisedName.isEmpty ? "LED Strip" : advertisedName
   }
 
-  /// The login for a Hao Deng controller: the person's details, else the advertised mesh name and factory password.
-  var loginName: String {
-    if let meshName, !meshName.isEmpty { return meshName }
-    return advertisedName.isEmpty ? TelinkMesh.defaultName : advertisedName
+  /// The logins to try on a Hao Deng controller: the person's details if they gave a password, else the
+  /// factory password with the advertised mesh name, then with the names controllers are sold with.
+  var logins: [(name: String, password: String)] {
+    // Earlier versions saved this in place of a missing name.
+    let advertised = advertisedName == "LED Controller" ? "" : advertisedName
+    let custom = meshName ?? ""
+    let name = !custom.isEmpty ? custom : (advertised.isEmpty ? TelinkMesh.defaultName : advertised)
+    if let meshPassword, !meshPassword.isEmpty { return [(name, meshPassword)] }
+    var logins = [(name, TelinkMesh.defaultPassword)]
+    if name == TelinkMesh.genericLogin.name { logins.insert(TelinkMesh.genericLogin, at: 0) }
+    if name != TelinkMesh.defaultName { logins.append((TelinkMesh.defaultName, TelinkMesh.defaultPassword)) }
+    return logins
   }
 
-  var loginPassword: String {
-    if let meshPassword, !meshPassword.isEmpty { return meshPassword }
-    return TelinkMesh.defaultPassword
+  /// Whether the controller was added to the Hao Deng app, which gives it that account's name and password.
+  var isPairedWithHaoDeng: Bool {
+    family == .haoDeng && advertisedName != "LED Controller" && TelinkMesh.isAccountName(advertisedName)
   }
 
   var family: ControllerFamily {
@@ -82,8 +101,8 @@ final class LightDevice: Identifiable {
   var isReady: Bool { connection == .connected }
 
   var statusText: String {
-    if isUnsupported { return "Not a supported controller" }
-    if isLocked { return "Locked to a Hao Deng account" }
+    if isUnsupported { return "Unknown controller" }
+    if isLocked { return "Paired with the Hao Deng app" }
     switch connection {
     case .connected: return isOn ? "Connected" : "Off"
     case .connecting: return "Connecting…"
@@ -110,6 +129,9 @@ final class LightDevice: Identifiable {
     var meshPassword: String?
     var meshAddressBytes: [UInt8]?
     var meshAddress: UInt16?
+    var schedules: [ScheduleProfile]?
+    var scheduleCheckedAt: Date?
+    var hasStoredTimers: Bool?
   }
 
   var saved: Saved {
@@ -117,7 +139,8 @@ final class LightDevice: Identifiable {
       id: id, name: advertisedName, customName: customName, detectedFamily: detectedFamily,
       familyOverride: familyOverride, colorOrder: colorOrder, isIncluded: isIncluded,
       autoConnect: autoConnect, displayColor: displayColor, meshName: meshName, meshPassword: meshPassword,
-      meshAddressBytes: meshAddressBytes, meshAddress: meshAddress
+      meshAddressBytes: meshAddressBytes, meshAddress: meshAddress, schedules: schedules,
+      scheduleCheckedAt: scheduleCheckedAt, hasStoredTimers: hasStoredTimers
     )
   }
 
@@ -133,6 +156,9 @@ final class LightDevice: Identifiable {
     meshPassword = saved.meshPassword
     meshAddressBytes = saved.meshAddressBytes
     meshAddress = saved.meshAddress ?? 0
+    schedules = saved.schedules ?? []
+    scheduleCheckedAt = saved.scheduleCheckedAt ?? .now
+    hasStoredTimers = saved.hasStoredTimers ?? false
   }
 }
 
@@ -148,11 +174,17 @@ struct NearbyDevice: Identifiable, Equatable {
 
   struct MeshInfo: Equatable {
     var addressBytes: [UInt8]
-    var meshAddress: UInt16
+    var meshAddress: UInt16?
   }
 
   var displayName: String {
-    family == .haoDeng ? "Hao Deng Light" : name
+    if family == .haoDeng { return "Hao Deng Light" }
+    return name.isEmpty ? "LED Controller" : name
+  }
+
+  /// Whether the controller was added to the Hao Deng app, so it needs that app's password or a reset.
+  var isPairedWithHaoDeng: Bool {
+    family == .haoDeng && TelinkMesh.isAccountName(name)
   }
 
   /// Signal strength from 0 to 1, for signal bars.

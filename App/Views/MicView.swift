@@ -34,11 +34,11 @@ struct MicView: View {
             Slider(value: Binding(get: { lights.micSensitivity }, set: { lights.setMicSensitivity($0) })) {
               Text("Sensitivity")
             } minimumValueLabel: {
-              Image(systemName: "speaker.wave.1.fill")
+              AppIcon("SpeakerLow", size: 20)
                 .foregroundStyle(.secondary)
                 .accessibilityLabel("Less sensitive")
             } maximumValueLabel: {
-              Image(systemName: "speaker.wave.3.fill")
+              AppIcon("Speaker", size: 20)
                 .foregroundStyle(.secondary)
                 .accessibilityLabel("More sensitive")
             } onEditingChanged: { editing in
@@ -125,9 +125,9 @@ private struct ListenButtonBody: View {
           .frame(width: 128, height: 128)
           .shadow(color: accent.opacity(isOn ? 0.6 : 0), radius: 24)
         VStack(spacing: 6) {
-          Image(systemName: isOn ? "waveform" : "microphone.fill")
-            .font(.system(size: 36, weight: .semibold))
-            .contentTransition(.symbolEffect(.replace))
+          AppIcon(isOn ? "Waveform" : "Microphone", size: 46)
+            .id(isOn)
+            .transition(.scale(scale: 0.6).combined(with: .opacity))
           Text(isOn ? "Listening" : "Listen")
             .font(.headline)
         }
@@ -135,5 +135,6 @@ private struct ListenButtonBody: View {
       }
       .frame(width: 210, height: 210)
     }
+    .animation(.snappy(duration: 0.25), value: isOn)
   }
 }
