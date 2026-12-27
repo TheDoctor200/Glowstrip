@@ -32,8 +32,39 @@ enum EffectCategory: String, CaseIterable, Identifiable, Sendable {
   }
 }
 
-enum MusicStyle: Sendable {
+/// How lights react to sound, used by the Music and Mic tabs.
+enum MusicStyle: String, CaseIterable, Identifiable, Sendable {
   case pulse, spectrum, disco, strobe, mellow
+
+  var id: String { rawValue }
+
+  var title: String {
+    switch self {
+    case .pulse: "Pulse"
+    case .spectrum: "Spectrum"
+    case .disco: "Party"
+    case .strobe: "Strobe"
+    case .mellow: "Mellow"
+    }
+  }
+
+  var symbol: String {
+    switch self {
+    case .pulse: "waveform"
+    case .spectrum: "rainbow"
+    case .disco: "party.popper.fill"
+    case .strobe: "bolt.fill"
+    case .mellow: "headphones"
+    }
+  }
+
+  /// The effect that plays this style.
+  var effect: Effect? {
+    Effect.library.first { effect in
+      if case let .music(style) = effect.motion { return style == self }
+      return false
+    }
+  }
 }
 
 /// How an effect's color changes over time. A 4-pin strip shows one color at a time,

@@ -112,12 +112,16 @@ private struct AboutSection: View {
   /// Keeps the GitHub mark in step with the text size.
   @ScaledMetric(relativeTo: .body) private var markSize = 20.0
 
-  private var version: String {
+  private static let issuesURL = "https://github.com/TheDoctor200/Glowstrip/issues/new"
+
+  private var versionNumber: String {
     let info = Bundle.main.infoDictionary
     let short = info?["CFBundleShortVersionString"] as? String ?? "1.0"
     let build = info?["CFBundleVersion"] as? String ?? "1"
-    return "Version \(short) (\(build))"
+    return "\(short) (\(build))"
   }
+
+  private var version: String { "Version \(versionNumber)" }
 
   var body: some View {
     Section("About") {
@@ -138,6 +142,8 @@ private struct AboutSection: View {
       .padding(.vertical, 2)
       .accessibilityElement(children: .combine)
       LabeledContent("Made by", value: "TheDoctor200")
+      issueLink("Report a Bug", systemImage: "ladybug.fill", template: "bug_report.yml")
+      issueLink("Request a Controller", systemImage: "antenna.radiowaves.left.and.right", template: "controller_request.yml")
       Link(destination: Self.githubURL) {
         HStack {
           Label {
@@ -155,6 +161,26 @@ private struct AboutSection: View {
             .foregroundStyle(.tertiary)
             .accessibilityHidden(true)
         }
+      }
+    }
+  }
+
+  /// Opens a GitHub issue form, with the app and iOS versions filled in.
+  private func issueLink(_ title: String, systemImage: String, template: String) -> some View {
+    var components = URLComponents(string: Self.issuesURL)
+    components?.queryItems = [
+      URLQueryItem(name: "template", value: template),
+      URLQueryItem(name: "app-version", value: versionNumber),
+      URLQueryItem(name: "ios-version", value: UIDevice.current.systemVersion),
+    ]
+    return Link(destination: components?.url ?? Self.githubURL) {
+      HStack {
+        Label(title, systemImage: systemImage)
+        Spacer()
+        Image(systemName: "arrow.up.right")
+          .font(.footnote.weight(.semibold))
+          .foregroundStyle(.tertiary)
+          .accessibilityHidden(true)
       }
     }
   }

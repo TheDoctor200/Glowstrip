@@ -1,0 +1,27 @@
+name: Bug report
+description: Something in Glowstrip doesn't work as expected
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: controller
+    attributes:
+      label: Controller
+      description: The controller type shown in the strip's settings, or the app your strip came with.
+      placeholder: ELK-BLEDOM, duoCo Strip
+  - type: input
+    id: app-version
+    attributes:
+      label: Glowstrip version
+      placeholder: 1.1 (4)
+  - type: input
+    id: ios-version
+    attributes:
+      label: iOS version
+      placeholder: "26.2"

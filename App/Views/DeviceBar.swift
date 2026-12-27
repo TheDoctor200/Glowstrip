@@ -3,6 +3,7 @@ import SwiftUI
 /// The strips across the top of the home screen. Selected strips follow the controls.
 struct DeviceBar: View {
   @Environment(LightController.self) private var lights
+  @Environment(\.appAccent) private var accent
   var onManage: () -> Void
   var onShowDevice: (LightDevice) -> Void
   var inset: CGFloat = 20
@@ -20,7 +21,7 @@ struct DeviceBar: View {
                 .contentShape(.capsule)
             }
             .buttonStyle(.plain)
-            .glassEffect(.regular.tint(Color.accentColor.opacity(0.55)).interactive(), in: .capsule)
+            .glassEffect(.regular.tint(accent.opacity(0.55)).interactive(), in: .capsule)
           } else {
             ForEach(lights.devices) { device in
               DeviceChip(device: device) { onShowDevice(device) }
@@ -48,6 +49,7 @@ private struct DeviceChip: View {
   let device: LightDevice
   var onShowDetails: () -> Void
   @Environment(LightController.self) private var lights
+  @Environment(\.appAccent) private var accent
 
   var body: some View {
     Toggle(isOn: Binding(get: { device.isIncluded }, set: { lights.setIncluded(device, $0) })) {
@@ -58,7 +60,7 @@ private struct DeviceChip: View {
           .lineLimit(1)
       }
     }
-    .toggleStyle(ChipToggleStyle())
+    .toggleStyle(ChipToggleStyle(tint: accent))
     .accessibilityLabel("\(device.name), \(device.statusText)")
     .accessibilityHint("Turn on to have this strip follow the controls")
     .contextMenu {
@@ -107,6 +109,8 @@ struct StatusDot: View {
 
 /// A glass capsule that's tinted when on.
 struct ChipToggleStyle: ToggleStyle {
+  var tint: Color
+
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .foregroundStyle(configuration.isOn ? Color.primary : Color.secondary)
@@ -114,7 +118,7 @@ struct ChipToggleStyle: ToggleStyle {
       .padding(.vertical, 10)
       .contentShape(.capsule)
       .glassEffect(
-        configuration.isOn ? .regular.tint(Color.accentColor.opacity(0.45)).interactive() : .regular.interactive(),
+        configuration.isOn ? .regular.tint(tint.opacity(0.45)).interactive() : .regular.interactive(),
         in: .capsule
       )
       .onTapGesture { configuration.isOn.toggle() }

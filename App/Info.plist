@@ -22,10 +22,17 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSAppleMusicUsageDescription</key>
+	<string>Glowstrip plays songs you choose from your music library so your LED strips can pulse along to them.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Glowstrip uses Bluetooth to find your LED strip controllers and change their color, brightness and effects.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Glowstrip listens through the microphone so music effects can pulse your LED strips to the beat. Sound is analyzed live on your iPhone and is never recorded or stored.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+		<string>bluetooth-central</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

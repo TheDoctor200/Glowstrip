@@ -61,6 +61,11 @@ enum ControllerFamily: String, Codable, CaseIterable, Identifiable, Sendable {
     }
   }
 
+  /// Whether Glowstrip knows how to switch on a microphone built into the controller.
+  var hasBuiltInMicCommands: Bool {
+    self == .elk || self == .melk
+  }
+
   var hasHardwareBrightness: Bool {
     switch self {
     case .elk, .melk, .keepsmileClassic, .ledble, .haoDeng: true
@@ -226,6 +231,18 @@ enum LEDCommand {
     default:
       return nil
     }
+  }
+
+  /// Switches the controller's own microphone on or off, so the strip reacts to sound in the room by itself.
+  static func builtInMic(_ on: Bool, family: ControllerFamily) -> Data? {
+    guard family.hasBuiltInMicCommands else { return nil }
+    return Data([0x7E, 0x04, 0x07, on ? 0x01 : 0x00, 0xFF, 0xFF, 0xFF, 0x00, 0xEF])
+  }
+
+  /// How strongly the controller's own microphone reacts, 0–100.
+  static func builtInMicSensitivity(_ percent: Int, family: ControllerFamily) -> Data? {
+    guard family.hasBuiltInMicCommands else { return nil }
+    return Data([0x7E, 0x04, 0x06, UInt8(min(max(percent, 0), 100)), 0xFF, 0xFF, 0xFF, 0x00, 0xEF])
   }
 
   /// Frames some controllers need right after connecting.

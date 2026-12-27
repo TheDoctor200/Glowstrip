@@ -8,7 +8,8 @@ struct EffectsView: View {
   @State private var category: EffectCategory?
 
   private var filtered: [Effect] {
-    Effect.library.filter { category == nil || $0.category == category }
+    // Sound-reactive effects live in the Music and Mic tabs.
+    Effect.library.filter { $0.category != .music && (category == nil || $0.category == category) }
   }
 
   var body: some View {
@@ -49,13 +50,14 @@ struct EffectsView: View {
 /// Filters the library by category.
 private struct CategoryBar: View {
   @Binding var selection: EffectCategory?
+  @Environment(\.appAccent) private var accent
 
   var body: some View {
     ScrollView(.horizontal, showsIndicators: false) {
       GlassEffectContainer(spacing: 8) {
         HStack(spacing: 8) {
           chip(title: "All", symbol: "square.grid.2x2.fill", value: nil)
-          ForEach(EffectCategory.allCases) { category in
+          ForEach(EffectCategory.allCases.filter { $0 != .music }) { category in
             chip(title: category.title, symbol: category.symbol, value: category)
           }
         }
@@ -79,7 +81,7 @@ private struct CategoryBar: View {
         .contentShape(.capsule)
     }
     .buttonStyle(.plain)
-    .glassEffect(isSelected ? .regular.tint(Color.accentColor.opacity(0.5)).interactive() : .regular.interactive(), in: .capsule)
+    .glassEffect(isSelected ? .regular.tint(accent.opacity(0.5)).interactive() : .regular.interactive(), in: .capsule)
     .accessibilityAddTraits(isSelected ? .isSelected : [])
     .sensoryFeedback(.selection, trigger: isSelected) { _, new in new }
   }
@@ -254,6 +256,12 @@ private struct NowPlayingCard: View {
   }
 
   private var note: String {
+    if effect.isMusic, lights.soundSource == .music {
+      return "Following the songs playing in Glowstrip’s Music tab."
+    }
+    if effect.isMusic, lights.isOnlyUsingControllerMics {
+      return "Your strips are listening with their own mic."
+    }
     if effect.isMusic {
       switch lights.audio.status {
       case .denied: return "Microphone access is off. Turn it on in Settings › Privacy › Microphone."

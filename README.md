@@ -6,10 +6,12 @@ An iPhone app for controlling Bluetooth RGB LED strips, such as 5050 and 2835 4-
 
 - **Color wheel** with every hue and saturation, plus a **warm-to-cool white wheel** (1800 K – 8000 K)
 - Brightness, quick colors and favorites
-- **107 effects** in 8 categories: built-in, ambient, nature, party, holidays, scenes, relax and music (pulses to sound through the microphone)
+- **102 effects** in 7 categories: built-in, ambient, nature, party, holidays, scenes and relax
+- **Music sync**: plays songs from your music library or Files and pulses the strips to every beat, even with the screen locked
+- **Mic sync**: reacts to sound in the room, using the controller's own microphone where it has one
 - **Several strips at once**: choose which strips follow the controls; they reconnect automatically
 - Color order fix for strips that show the wrong colors (RGB, GRB, BRG and more)
-- 8 app icons to choose from
+- 8 app icons and your choice of accent color
 
 ## Supported controllers
 

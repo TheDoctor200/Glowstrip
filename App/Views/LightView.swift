@@ -5,7 +5,7 @@ struct LightView: View {
   @Environment(LightController.self) private var lights
   var onManageStrips: () -> Void
   var onShowStrip: (LightDevice) -> Void
-  @State private var isChoosingIcon = false
+  @State private var isShowingAppearance = false
 
   var body: some View {
     NavigationStack {
@@ -26,14 +26,14 @@ struct LightView: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .topBarLeading) {
-          Button("App Icon", systemImage: "apps.iphone") { isChoosingIcon = true }
+          Button("Appearance", systemImage: "paintbrush.pointed.fill") { isShowingAppearance = true }
         }
         ToolbarItem(placement: .topBarTrailing) {
           PowerButton()
         }
       }
-      .sheet(isPresented: $isChoosingIcon) {
-        AppIconPicker()
+      .sheet(isPresented: $isShowingAppearance) {
+        AppearanceView()
       }
     }
   }

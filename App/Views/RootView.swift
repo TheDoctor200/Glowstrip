@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum AppTab: Hashable {
-  case light, effects
+  case light, effects, music, mic
 }
 
 /// The app's two tabs, and the strip screens they share.
@@ -19,6 +19,12 @@ struct RootView: View {
       }
       Tab("Effects", systemImage: "sparkles", value: AppTab.effects) {
         EffectsView(onManageStrips: { sheet = .strips }, onShowStrip: { sheet = .strip($0.id) })
+      }
+      Tab("Music", systemImage: "music.note", value: AppTab.music) {
+        MusicView(onManageStrips: { sheet = .strips }, onShowStrip: { sheet = .strip($0.id) })
+      }
+      Tab("Mic", systemImage: "microphone.fill", value: AppTab.mic) {
+        MicView(onManageStrips: { sheet = .strips }, onShowStrip: { sheet = .strip($0.id) })
       }
     }
     .sheet(item: $sheet) { sheet in
@@ -64,13 +70,14 @@ enum StripSheet: Identifiable {
 /// Turns every strip that follows the controls on or off.
 struct PowerButton: View {
   @Environment(LightController.self) private var lights
+  @Environment(\.appAccent) private var accent
 
   var body: some View {
     Toggle(isOn: Binding(get: { lights.isOn }, set: { lights.setPower($0) })) {
       Label(lights.isOn ? "Turn Off" : "Turn On", systemImage: "power")
     }
     .toggleStyle(.button)
-    .tint(lights.isOn ? Color.accentColor : Color.gray)
+    .tint(lights.isOn ? accent : Color.gray)
     .sensoryFeedback(.impact(weight: .medium), trigger: lights.isOn)
   }
 }

@@ -22,23 +22,24 @@ struct AppIconOption: Identifiable {
   ]
 }
 
-/// Lets the person choose the app's Home Screen icon.
-struct AppIconPicker: View {
+/// The app's accent color and Home Screen icon.
+struct AppearanceView: View {
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.appAccent) private var accent
+  @AppStorage(AppAccent.storageKey) private var accentHex = ""
   @State private var currentIcon = UIApplication.shared.alternateIconName
   @State private var errorMessage: String?
 
   var body: some View {
     NavigationStack {
       ScrollView {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 16)], spacing: 22) {
-          ForEach(AppIconOption.all) { option in
-            iconButton(option)
-          }
+        VStack(alignment: .leading, spacing: 28) {
+          accentSection
+          iconSection
         }
         .padding(20)
       }
-      .navigationTitle("App Icon")
+      .navigationTitle("Appearance")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .confirmationAction) {
@@ -54,6 +55,66 @@ struct AppIconPicker: View {
     .presentationDetents([.medium, .large])
   }
 
+  // MARK: Accent color
+
+  private var accentSection: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      Text("Accent Color")
+        .font(.headline)
+      LazyVGrid(columns: [GridItem(.adaptive(minimum: 40), spacing: 10)], spacing: 12) {
+        ForEach(AppAccent.presets, id: \.name) { preset in
+          accentSwatch(name: preset.name, hex: preset.hex)
+        }
+        ColorPicker(
+          "Custom Color",
+          selection: Binding(get: { accent }, set: { accentHex = AppAccent.hex(of: $0) }),
+          supportsOpacity: false
+        )
+        .labelsHidden()
+        .frame(width: 40, height: 40)
+      }
+    }
+  }
+
+  private func accentSwatch(name: String, hex: String) -> some View {
+    let isSelected = accentHex == hex
+    return Button {
+      accentHex = hex
+    } label: {
+      Circle()
+        .fill(AppAccent.color(forHex: hex))
+        .frame(width: 32, height: 32)
+        .overlay {
+          if isSelected {
+            Image(systemName: "checkmark")
+              .font(.footnote.weight(.bold))
+              .foregroundStyle(.white)
+          }
+        }
+        .padding(4)
+        .overlay { Circle().strokeBorder(.white.opacity(isSelected ? 0.9 : 0), lineWidth: 2) }
+        .contentShape(Circle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(name)
+    .accessibilityAddTraits(isSelected ? .isSelected : [])
+    .sensoryFeedback(.selection, trigger: isSelected) { _, new in new }
+  }
+
+  // MARK: App icon
+
+  private var iconSection: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      Text("App Icon")
+        .font(.headline)
+      LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 12)], spacing: 18) {
+        ForEach(AppIconOption.all) { option in
+          iconButton(option)
+        }
+      }
+    }
+  }
+
   private func iconButton(_ option: AppIconOption) -> some View {
     let isSelected = currentIcon == option.iconName
     return Button {
@@ -63,11 +124,11 @@ struct AppIconPicker: View {
         Image(option.preview)
           .resizable()
           .scaledToFit()
-          .frame(width: 72, height: 72)
-          .clipShape(.rect(cornerRadius: 16, style: .continuous))
+          .frame(width: 64, height: 64)
+          .clipShape(.rect(cornerRadius: 14, style: .continuous))
           .overlay {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-              .strokeBorder(isSelected ? Color.accentColor : Color.white.opacity(0.15), lineWidth: isSelected ? 3 : 1)
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+              .strokeBorder(isSelected ? accent : Color.white.opacity(0.15), lineWidth: isSelected ? 3 : 1)
               .padding(isSelected ? -5 : 0)
           }
           .padding(5)

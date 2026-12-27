@@ -26,11 +26,32 @@ final class LightController {
   private(set) var activeEffectID: String?
   private(set) var favorites: [RGB] = []
 
+  // Sound sync
+  enum SoundSource {
+    /// Songs played by Glowstrip's music player.
+    case music
+    /// The iPhone's microphone, and controllers' own microphones.
+    case microphone
+  }
+
+  /// Where sound-reactive effects get their sound.
+  private(set) var soundSource = SoundSource.microphone
+  private(set) var musicStyle = MusicStyle.pulse
+  private(set) var micStyle = MusicStyle.pulse
+  /// Whether playing a song makes the lights follow it.
+  private(set) var syncsMusic = true
+  /// Whether strips with a built-in microphone use it, instead of following the iPhone's.
+  private(set) var usesControllerMic = true
+  private(set) var micSensitivity = 0.6
+
   let bluetooth: BluetoothManager
   let audio = AudioMonitor()
+  let music = MusicPlayer()
 
   @ObservationIgnored private var hasInteracted = false
   @ObservationIgnored private var hardwareEffectDevices: Set<UUID> = []
+  /// Strips listening with their own microphone.
+  @ObservationIgnored private var controllerMicDevices: Set<UUID> = []
   @ObservationIgnored private var identifying: Set<UUID> = []
   @ObservationIgnored private var effectTask: Task<Void, Never>?
   @ObservationIgnored private var speedTask: Task<Void, Never>?
@@ -48,6 +69,11 @@ final class LightController {
     static let isOn = "control.isOn"
     static let speed = "control.speed"
     static let favorites = "control.favorites"
+    static let musicStyle = "sound.musicStyle"
+    static let micStyle = "sound.micStyle"
+    static let syncsMusic = "sound.syncsMusic"
+    static let controllerMic = "sound.controllerMic"
+    static let micSensitivity = "sound.micSensitivity"
   }
 
   init() {
@@ -65,8 +91,18 @@ final class LightController {
     if let data = defaults.data(forKey: Keys.favorites), let saved = try? JSONDecoder().decode([RGB].self, from: data) {
       favorites = saved
     }
+    if let raw = defaults.string(forKey: Keys.musicStyle), let style = MusicStyle(rawValue: raw) { musicStyle = style }
+    if let raw = defaults.string(forKey: Keys.micStyle), let style = MusicStyle(rawValue: raw) { micStyle = style }
+    if defaults.object(forKey: Keys.syncsMusic) != nil { syncsMusic = defaults.bool(forKey: Keys.syncsMusic) }
+    if defaults.object(forKey: Keys.controllerMic) != nil { usesControllerMic = defaults.bool(forKey: Keys.controllerMic) }
+    if defaults.object(forKey: Keys.micSensitivity) != nil { micSensitivity = defaults.double(forKey: Keys.micSensitivity) }
+    audio.sensitivity = micSensitivity
     bluetooth.onDeviceReady = { [weak self] device in
       self?.deviceBecameReady(device)
+    }
+    music.onPlay = { [weak self] in
+      guard let self, self.syncsMusic else { return }
+      if !self.isMusicSyncing { self.startMusicSync() }
     }
   }
 
@@ -94,8 +130,22 @@ final class LightController {
   func outputColor(at date: Date) -> RGB {
     guard isOn else { return .off }
     guard let effect = activeEffect else { return staticColor }
-    let audioFrame = effect.isMusic ? audio.frame() : nil
+    let audioFrame = effect.isMusic ? soundFrame() : nil
     return effect.color(at: effectTime(at: date.timeIntervalSinceReferenceDate), audio: audioFrame)
+  }
+
+  /// The sound that drives sound-reactive effects right now.
+  private func soundFrame() -> AudioFrame {
+    soundSource == .music ? music.frame() : audio.frame()
+  }
+
+  var isMusicSyncing: Bool { activeEffect?.isMusic == true && soundSource == .music }
+  var isMicSyncing: Bool { activeEffect?.isMusic == true && soundSource == .microphone }
+
+  /// Whether every strip that follows the controls is listening with its own microphone.
+  var isOnlyUsingControllerMics: Bool {
+    let ready = targets.filter(\.isReady)
+    return !ready.isEmpty && ready.allSatisfy { controllerMicDevices.contains($0.id) }
   }
 
   /// Whether an effect is streamed from this iPhone rather than run by the controllers.
@@ -210,7 +260,7 @@ final class LightController {
 
   func startEffect(_ effect: Effect) {
     hasInteracted = true
-    if activeEffect?.isMusic == true, !effect.isMusic { audio.stop() }
+    switchOffControllerMics()
     activeEffectID = effect.id
     clockBase = 0
     clockAnchor = Date.now.timeIntervalSinceReferenceDate
@@ -221,17 +271,90 @@ final class LightController {
     } else {
       for device in targets { startEffect(effect, on: device) }
     }
-    if effect.isMusic {
-      Task { await audio.start() }
-    }
+    updateMicrophone()
     updateEffectLoop()
     persist()
+  }
+
+  /// Listens with the iPhone's microphone only while a strip needs it.
+  private func updateMicrophone() {
+    let needsPhoneMic = isMicSyncing && (targets.isEmpty || targets.contains { !controllerMicDevices.contains($0.id) })
+    if needsPhoneMic {
+      Task { await audio.start() }
+    } else {
+      audio.stop()
+    }
+  }
+
+  private func switchOffControllerMics() {
+    for id in controllerMicDevices {
+      if let device = device(id), device.isReady, let off = LEDCommand.builtInMic(false, family: device.family) {
+        bluetooth.enqueue([off], to: device)
+      }
+    }
+    controllerMicDevices.removeAll()
+  }
+
+  // MARK: Music and Mic
+
+  /// Makes the lights follow the songs playing in Glowstrip.
+  func startMusicSync() {
+    guard let effect = musicStyle.effect else { return }
+    soundSource = .music
+    startEffect(effect)
+  }
+
+  /// Makes the lights follow the sound in the room.
+  func startMicSync() {
+    guard let effect = micStyle.effect else { return }
+    music.pause()
+    soundSource = .microphone
+    startEffect(effect)
+  }
+
+  func setMusicStyle(_ style: MusicStyle) {
+    musicStyle = style
+    persist()
+    if isMusicSyncing { startMusicSync() }
+  }
+
+  func setMicStyle(_ style: MusicStyle) {
+    micStyle = style
+    persist()
+    if isMicSyncing { startMicSync() }
+  }
+
+  func setSyncsMusic(_ value: Bool) {
+    syncsMusic = value
+    persist()
+    if value, music.isPlaying, !isMusicSyncing {
+      startMusicSync()
+    } else if !value, isMusicSyncing {
+      stopEffect()
+    }
+  }
+
+  func setUsesControllerMic(_ value: Bool) {
+    usesControllerMic = value
+    persist()
+    if isMicSyncing { startMicSync() }
+  }
+
+  func setMicSensitivity(_ value: Double) {
+    micSensitivity = min(max(value, 0), 1)
+    audio.sensitivity = micSensitivity
+    for id in controllerMicDevices {
+      if let device = device(id), let frame = LEDCommand.builtInMicSensitivity(Int(micSensitivity * 100), family: device.family) {
+        bluetooth.stream(frame, to: device)
+      }
+    }
   }
 
   func stopEffect(restoreColor: Bool = true) {
     guard activeEffectID != nil else { return }
     activeEffectID = nil
     audio.stop()
+    switchOffControllerMics()
     for id in hardwareEffectDevices {
       device(id)?.needsBrightnessReset = true
     }
@@ -272,6 +395,18 @@ final class LightController {
 
   private func startEffect(_ effect: Effect, on device: LightDevice) {
     guard device.isReady, device.isOn else { return }
+    // A strip with its own microphone listens to the room by itself, even with the app closed.
+    if effect.isMusic, soundSource == .microphone, usesControllerMic,
+      let micOn = LEDCommand.builtInMic(true, family: device.family),
+      let sensitivity = LEDCommand.builtInMicSensitivity(Int(micSensitivity * 100), family: device.family)
+    {
+      ensurePowered(device)
+      bluetooth.enqueue([micOn, sensitivity], to: device)
+      controllerMicDevices.insert(device.id)
+      hardwareEffectDevices.insert(device.id)
+      device.displayColor = effect.swatches.first ?? .white
+      return
+    }
     // Classic effects run on the controller itself when it has them, so they continue after the app closes.
     if let classic = effect.classic,
       let frames = LEDCommand.effect(classic, speed: effectSpeed, family: device.family)
@@ -313,7 +448,7 @@ final class LightController {
   private func tick() {
     guard let effect = activeEffect else { return }
     let now = Date.now.timeIntervalSinceReferenceDate
-    let frame = effect.isMusic ? audio.frame() : nil
+    let frame = effect.isMusic ? soundFrame() : nil
     let color = effect.color(at: effectTime(at: now), audio: frame)
     tickCount &+= 1
     let refreshesInterface = tickCount % 4 == 0
@@ -333,8 +468,9 @@ final class LightController {
       hasInteracted = true
       apply(to: device)
     } else {
-      hardwareEffectDevices.remove(device.id)
+      release(device)
     }
+    updateMicrophone()
     updateEffectLoop()
   }
 
@@ -342,9 +478,19 @@ final class LightController {
   func controlOnly(_ device: LightDevice) {
     for other in devices where other.id != device.id && other.isIncluded {
       other.isIncluded = false
-      hardwareEffectDevices.remove(other.id)
+      release(other)
     }
     setIncluded(device, true)
+  }
+
+  /// Stops a strip that no longer follows the controls from running the current effect's hardware modes.
+  private func release(_ device: LightDevice) {
+    hardwareEffectDevices.remove(device.id)
+    if controllerMicDevices.remove(device.id) != nil, device.isReady,
+      let off = LEDCommand.builtInMic(false, family: device.family)
+    {
+      bluetooth.enqueue([off], to: device)
+    }
   }
 
   func add(_ found: NearbyDevice) {
@@ -354,6 +500,7 @@ final class LightController {
 
   func forget(_ device: LightDevice) {
     hardwareEffectDevices.remove(device.id)
+    controllerMicDevices.remove(device.id)
     bluetooth.forget(device)
     updateEffectLoop()
   }
@@ -408,9 +555,9 @@ final class LightController {
 
   /// The microphone stops while the app is in the background, so music effects restart it on return.
   func resumeAfterBackground() {
-    guard activeEffect?.isMusic == true else { return }
+    guard isMicSyncing else { return }
     audio.stop()
-    Task { await audio.start() }
+    updateMicrophone()
   }
 
   private func deviceBecameReady(_ device: LightDevice) {
@@ -423,6 +570,7 @@ final class LightController {
     }
     bluetooth.enqueue(LEDCommand.power(true, family: device.family), to: device)
     apply(to: device)
+    updateMicrophone()
     updateEffectLoop()
   }
 
@@ -505,5 +653,10 @@ final class LightController {
     if let data = try? JSONEncoder().encode(favorites) {
       defaults.set(data, forKey: Keys.favorites)
     }
+    defaults.set(musicStyle.rawValue, forKey: Keys.musicStyle)
+    defaults.set(micStyle.rawValue, forKey: Keys.micStyle)
+    defaults.set(syncsMusic, forKey: Keys.syncsMusic)
+    defaults.set(usesControllerMic, forKey: Keys.controllerMic)
+    defaults.set(micSensitivity, forKey: Keys.micSensitivity)
   }
 }

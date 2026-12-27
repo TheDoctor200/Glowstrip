@@ -96,6 +96,13 @@ struct ColorInfoRow: View {
   }
 
   private func effectStatus(_ effect: Effect) -> String {
+    if effect.isMusic, lights.soundSource == .music {
+      if let song = lights.music.current, lights.music.isPlaying { return "Synced to \(song.title)" }
+      return "Music sync is paused"
+    }
+    if effect.isMusic, lights.isOnlyUsingControllerMics {
+      return "Listening with the controller mic"
+    }
     if effect.isMusic {
       switch lights.audio.status {
       case .listening: return "Listening to the music"

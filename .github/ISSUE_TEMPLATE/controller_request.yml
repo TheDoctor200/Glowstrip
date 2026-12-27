@@ -1,0 +1,37 @@
+name: Controller request
+description: Ask for a Bluetooth LED controller Glowstrip doesn't support yet
+labels: ["enhancement"]
+body:
+  - type: input
+    id: bluetooth-name
+    attributes:
+      label: Bluetooth name
+      description: The name your controller shows under Nearby in Glowstrip. Turn on Show All Bluetooth Devices if it doesn't appear.
+      placeholder: ELK-BLEDOM0E
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: App it came with
+      placeholder: duoCo Strip
+    validations:
+      required: true
+  - type: input
+    id: product
+    attributes:
+      label: Where it's sold
+      description: A link to the product page, if you have one.
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: Photos of the controller or its box help too.
+  - type: input
+    id: app-version
+    attributes:
+      label: Glowstrip version
+  - type: input
+    id: ios-version
+    attributes:
+      label: iOS version
