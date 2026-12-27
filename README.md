@@ -1,0 +1,37 @@
+# Glowstrip
+
+An iPhone app for controlling Bluetooth RGB LED strips, such as 5050 and 2835 4-pin strips. Control one strip or several at once.
+
+## Features
+
+- **Color wheel** with every hue and saturation, plus a **warm-to-cool white wheel** (1800 K – 8000 K)
+- Brightness, quick colors and favorites
+- **107 effects** in 8 categories: built-in, ambient, nature, party, holidays, scenes, relax and music (pulses to sound through the microphone)
+- **Several strips at once**: choose which strips follow the controls; they reconnect automatically
+- Color order fix for strips that show the wrong colors (RGB, GRB, BRG and more)
+
+## Supported controllers
+
+Glowstrip recognizes these Bluetooth controllers automatically:
+
+| Controller | Usually sold with the app |
+| --- | --- |
+| ELK-BLEDOM | duoCo Strip, Lotus Lamp X |
+| MELK | Magic Lantern |
+| Triones | HappyLighting, Magic Light |
+| LEDBLE | LED+LAMP |
+| BJ_LED | MohuanLED |
+| Keepsmile | Keepsmile |
+| LEDnetWF | Magic Home, Zengge |
+
+Close the controller's original app before connecting, since most controllers accept only one connection at a time. If a strip doesn't respond, choose its controller type in the strip's settings.
+
+## Install
+
+Download `Glowstrip.ipa` from [Releases](../../releases) and install it with a sideloading tool such as AltStore or Sideloadly. The IPA is unsigned, so the tool signs it with your own Apple ID.
+
+Requires iOS 26 or later.
+
+## Build from source
+
+Open `Glowstrip.xcodeproj` in Xcode 27 or later and run the **Glowstrip** scheme on your iPhone. Bluetooth doesn't work in the Simulator.

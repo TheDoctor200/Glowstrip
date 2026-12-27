@@ -1,0 +1,316 @@
+import SwiftUI
+import UIKit
+
+/// Finds nearby controllers and manages the strips the person has added.
+struct DevicesView: View {
+  @Environment(LightController.self) private var lights
+  @Environment(\.dismiss) private var dismiss
+
+  private var bluetooth: BluetoothManager { lights.bluetooth }
+
+  var body: some View {
+    NavigationStack {
+      List {
+        if bluetooth.availability != .poweredOn {
+          Section {
+            BluetoothStatusRow(availability: bluetooth.availability)
+          }
+        }
+
+        if !lights.devices.isEmpty {
+          Section {
+            ForEach(lights.devices) { device in
+              NavigationLink(value: device.id) {
+                DeviceRow(device: device)
+              }
+            }
+            .onDelete { offsets in
+              let removed = offsets.map { lights.devices[$0] }
+              for device in removed {
+                lights.forget(device)
+              }
+            }
+          } header: {
+            Text("My Strips")
+          } footer: {
+            Text("Strips with a check follow the controls on the home screen, so several can change together.")
+          }
+        }
+
+        if bluetooth.availability == .poweredOn {
+          Section {
+            if bluetooth.nearby.isEmpty {
+              HStack(spacing: 12) {
+                ProgressView()
+                Text("Looking for LED controllers…")
+                  .foregroundStyle(.secondary)
+              }
+              .padding(.vertical, 6)
+            } else {
+              ForEach(bluetooth.nearby) { found in
+                NearbyRow(device: found) {
+                  withAnimation(.smooth) { lights.add(found) }
+                }
+              }
+            }
+          } header: {
+            Text("Nearby")
+          } footer: {
+            Text("Plug in your strip and close its original app first. Most controllers accept only one connection at a time.")
+          }
+        }
+
+        Section {
+          Toggle(
+            "Show All Bluetooth Devices",
+            isOn: Binding(get: { bluetooth.showsAllDevices }, set: { bluetooth.setShowsAllDevices($0) })
+          )
+        } footer: {
+          Text("Works with strips that use the duoCo Strip, Lotus Lamp X, HappyLighting, Magic Light, LED+LAMP, MohuanLED, Keepsmile or Magic Home apps. Turn on Show All if your controller has an unusual name.")
+        }
+      }
+      .navigationTitle("LED Strips")
+      .navigationBarTitleDisplayMode(.inline)
+      .navigationDestination(for: UUID.self) { id in
+        if let device = lights.device(id) {
+          DeviceDetailView(device: device)
+        }
+      }
+      .toolbar {
+        ToolbarItem(placement: .confirmationAction) {
+          Button("Done") { dismiss() }
+        }
+      }
+    }
+    .onAppear { bluetooth.startScan() }
+    .onDisappear { bluetooth.stopScan() }
+  }
+}
+
+private struct BluetoothStatusRow: View {
+  let availability: BluetoothManager.Availability
+  @Environment(\.openURL) private var openURL
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      Label(title, systemImage: "antenna.radiowaves.left.and.right.slash")
+        .font(.headline)
+      Text(message)
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+      if availability == .unauthorized, let url = URL(string: UIApplication.openSettingsURLString) {
+        Button("Open Settings") { openURL(url) }
+          .buttonStyle(.borderedProminent)
+      }
+    }
+    .padding(.vertical, 6)
+  }
+
+  private var title: String {
+    switch availability {
+    case .poweredOff: "Bluetooth Is Off"
+    case .unauthorized: "Bluetooth Access Is Off"
+    case .unsupported: "Bluetooth Isn’t Available"
+    default: "Starting Bluetooth…"
+    }
+  }
+
+  private var message: String {
+    switch availability {
+    case .poweredOff: "Turn on Bluetooth in Control Center or Settings to connect to your strips."
+    case .unauthorized: "Allow Glowstrip to use Bluetooth so it can find and control your strips."
+    case .unsupported: "This device can’t use Bluetooth. Open Glowstrip on your iPhone to control your strips."
+    default: "One moment while Bluetooth gets ready."
+    }
+  }
+}
+
+private struct DeviceRow: View {
+  let device: LightDevice
+
+  var body: some View {
+    let isLit = device.isReady && device.isOn
+    HStack(spacing: 14) {
+      ZStack {
+        Circle()
+          .fill(isLit ? device.displayColor.vivid.color.opacity(0.25) : Color.white.opacity(0.08))
+        Image(systemName: "light.strip.2.fill")
+          .foregroundStyle(isLit ? device.displayColor.vivid.color : Color.secondary)
+      }
+      .frame(width: 40, height: 40)
+      VStack(alignment: .leading, spacing: 2) {
+        Text(device.name)
+          .font(.body.weight(.semibold))
+        Text("\(device.statusText) · \(device.family.title)")
+          .font(.caption)
+          .foregroundStyle(.secondary)
+      }
+      Spacer(minLength: 8)
+      if device.isIncluded {
+        Image(systemName: "checkmark.circle.fill")
+          .foregroundStyle(.tint)
+          .accessibilityLabel("Follows the controls")
+      }
+    }
+    .padding(.vertical, 2)
+  }
+}
+
+private struct NearbyRow: View {
+  let device: NearbyDevice
+  var onAdd: () -> Void
+
+  var body: some View {
+    Button(action: onAdd) {
+      HStack(spacing: 14) {
+        Image(systemName: device.isLikelyLED ? "light.strip.2" : "dot.radiowaves.left.and.right")
+          .font(.title3)
+          .foregroundStyle(.tint)
+          .frame(width: 40, height: 40)
+        VStack(alignment: .leading, spacing: 2) {
+          Text(device.name)
+            .font(.body.weight(.semibold))
+          Text(device.family?.title ?? (device.isLikelyLED ? "LED controller" : "Unknown device"))
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+        Spacer(minLength: 8)
+        Image(systemName: "cellularbars", variableValue: device.signal)
+          .foregroundStyle(.secondary)
+        Image(systemName: "plus.circle.fill")
+          .font(.title2)
+          .foregroundStyle(.tint)
+      }
+      .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel("Add \(device.name)")
+    .accessibilityValue("\(device.family?.title ?? "Unknown type"), signal \(Int(device.signal * 100)) percent")
+  }
+}
+
+/// Settings for one strip.
+struct DeviceDetailView: View {
+  let device: LightDevice
+  @Environment(LightController.self) private var lights
+  @Environment(\.dismiss) private var dismiss
+  @State private var name = ""
+  @State private var isConfirmingRemoval = false
+  @State private var testColor: String?
+
+  private static let testColors: [(name: String, color: RGB)] = [("Red", .red), ("Green", .green), ("Blue", .blue)]
+
+  var body: some View {
+    Form {
+      Section("Name") {
+        TextField("Strip name", text: $name)
+          .submitLabel(.done)
+          .onChange(of: name) { lights.rename(device, to: name) }
+      }
+
+      Section {
+        Toggle(
+          "Follow Main Controls",
+          isOn: Binding(get: { device.isIncluded }, set: { lights.setIncluded(device, $0) })
+        )
+        Toggle("Power", isOn: Binding(get: { device.isOn }, set: { lights.setPower($0, for: device) }))
+          .disabled(!device.isReady)
+      } footer: {
+        Text("Strips that follow the main controls change with the color wheel, brightness and effects.")
+      }
+
+      Section("Status") {
+        LabeledContent("Connection", value: device.statusText)
+        LabeledContent("Controller", value: device.family.title)
+        if let rssi = device.rssi {
+          LabeledContent("Signal", value: "\(rssi) dBm")
+        }
+      }
+
+      Section {
+        Picker(
+          "Color Order",
+          selection: Binding(
+            get: { device.colorOrder },
+            set: { order in
+              lights.setColorOrder(order, for: device)
+              if let testColor, let color = Self.testColors.first(where: { $0.name == testColor })?.color {
+                lights.showTestColor(color, on: device)
+              }
+            }
+          )
+        ) {
+          ForEach(ColorOrder.allCases) { order in
+            Text(order.label).tag(order)
+          }
+        }
+        HStack(spacing: 10) {
+          ForEach(Self.testColors, id: \.name) { item in
+            Button {
+              testColor = item.name
+              lights.showTestColor(item.color, on: device)
+            } label: {
+              Text(item.name)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 9)
+                .background(Capsule().fill(item.color.color.opacity(testColor == item.name ? 0.9 : 0.35)))
+                .contentShape(.capsule)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Test \(item.name)")
+            .accessibilityAddTraits(testColor == item.name ? .isSelected : [])
+          }
+        }
+        .disabled(!device.isReady)
+        .padding(.vertical, 2)
+      } header: {
+        Text("Colors")
+      } footer: {
+        Text("If the strip shows the wrong colors, tap a test color and change the order until the strip matches.")
+      }
+
+      Section {
+        Picker(
+          "Controller Type",
+          selection: Binding(get: { device.familyOverride }, set: { lights.setFamilyOverride($0, for: device) })
+        ) {
+          Text("Automatic").tag(ControllerFamily?.none)
+          ForEach(ControllerFamily.allCases) { family in
+            Text(family.title).tag(Optional(family))
+          }
+        }
+      } footer: {
+        Text("Glowstrip recognizes your controller automatically. Choose a type only if the strip doesn’t respond.")
+      }
+
+      Section {
+        Button("Identify Strip", systemImage: "flashlight.on.fill") { lights.identify(device) }
+          .disabled(!device.isReady)
+        if device.autoConnect {
+          Button("Disconnect", systemImage: "xmark.circle") { lights.bluetooth.disconnect(device) }
+        } else {
+          Button("Connect", systemImage: "link") { lights.bluetooth.connect(device) }
+        }
+      }
+
+      Section {
+        Button("Remove Strip", systemImage: "trash", role: .destructive) { isConfirmingRemoval = true }
+          .tint(.red)
+      }
+    }
+    .navigationTitle(device.name)
+    .navigationBarTitleDisplayMode(.inline)
+    .onAppear { name = device.customName ?? device.advertisedName }
+    .onDisappear { lights.endColorTest(on: device) }
+    .confirmationDialog("Remove \(device.name)?", isPresented: $isConfirmingRemoval, titleVisibility: .visible) {
+      Button("Remove Strip", role: .destructive) {
+        lights.forget(device)
+        dismiss()
+      }
+    } message: {
+      Text("You can add it again from Nearby.")
+    }
+  }
+}
