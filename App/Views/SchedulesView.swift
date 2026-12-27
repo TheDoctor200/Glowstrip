@@ -18,12 +18,7 @@ struct SchedulesView: View {
             Text("Add an LED strip first. Then set when it turns on and off.")
           }
         } else {
-          List {
-            NotificationHint()
-            ForEach(lights.devices) { device in
-              StripScheduleSection(device: device, showsName: true)
-            }
-          }
+          ScheduleList(devices: lights.devices, showsNames: true)
         }
       }
       .navigationTitle("Schedule")
@@ -42,12 +37,36 @@ struct StripScheduleView: View {
   let device: LightDevice
 
   var body: some View {
-    List {
-      NotificationHint()
-      StripScheduleSection(device: device, showsName: false)
-    }
+    ScheduleList(devices: [device], showsNames: false)
     .navigationTitle("Schedule")
     .navigationBarTitleDisplayMode(.inline)
+  }
+}
+
+/// The schedules of some strips, and the editor for them.
+private struct ScheduleList: View {
+  let devices: [LightDevice]
+  var showsNames: Bool
+  @State private var editing: Target?
+
+  struct Target: Identifiable {
+    let device: LightDevice
+    let profile: ScheduleProfile
+    var id: UUID { profile.id }
+  }
+
+  var body: some View {
+    List {
+      NotificationHint()
+      ForEach(devices) { device in
+        StripScheduleSection(device: device, showsName: showsNames) { editing = Target(device: device, profile: $0) }
+      }
+    }
+    // This has to stay on the list. On a section, every row would present its own copy of the editor,
+    // and they'd close each other along with this screen.
+    .sheet(item: $editing) { target in
+      ScheduleEditor(device: target.device, profile: target.profile)
+    }
   }
 }
 
@@ -79,8 +98,8 @@ private struct NotificationHint: View {
 private struct StripScheduleSection: View {
   let device: LightDevice
   var showsName: Bool
+  var onEdit: (ScheduleProfile) -> Void
   @Environment(LightController.self) private var lights
-  @State private var editing: ScheduleProfile?
 
   var body: some View {
     Section {
@@ -89,12 +108,12 @@ private struct StripScheduleSection: View {
           var changed = profile
           changed.isEnabled = isEnabled
           lights.schedule.save(changed, for: device)
-        }, onEdit: { editing = profile })
+        }, onEdit: { onEdit(profile) })
       }
       .onDelete { offsets in
         for profile in offsets.map({ device.schedules[$0] }) { lights.schedule.delete(profile, from: device) }
       }
-      Button("Add Schedule", systemImage: "plus") { editing = ScheduleProfile() }
+      Button("Add Schedule", systemImage: "plus") { onEdit(ScheduleProfile()) }
     } header: {
       if showsName { Text(device.name) }
     } footer: {
@@ -104,9 +123,6 @@ private struct StripScheduleSection: View {
         }
         Text(note)
       }
-    }
-    .sheet(item: $editing) { profile in
-      ScheduleEditor(device: device, profile: profile)
     }
   }
 

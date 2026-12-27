@@ -47,6 +47,8 @@ final class LightController {
   let bluetooth: BluetoothManager
   let audio = AudioMonitor()
   let music = MusicPlayer()
+  /// The person's groups of strips, in their order.
+  private(set) var groups: [StripGroup] = []
   @ObservationIgnored private(set) lazy var schedule = ScheduleRunner(lights: self)
 
   @ObservationIgnored private var hasInteracted = false
@@ -70,6 +72,7 @@ final class LightController {
     static let isOn = "control.isOn"
     static let speed = "control.speed"
     static let favorites = "control.favorites"
+    static let groups = "strips.groups"
     static let musicStyle = "sound.musicStyle"
     static let micStyle = "sound.micStyle"
     static let syncsMusic = "sound.syncsMusic"
@@ -91,6 +94,9 @@ final class LightController {
     }
     if let data = defaults.data(forKey: Keys.favorites), let saved = try? JSONDecoder().decode([RGB].self, from: data) {
       favorites = saved
+    }
+    if let data = defaults.data(forKey: Keys.groups), let saved = try? JSONDecoder().decode([StripGroup].self, from: data) {
+      groups = saved
     }
     if let raw = defaults.string(forKey: Keys.musicStyle), let style = MusicStyle(rawValue: raw) { musicStyle = style }
     if let raw = defaults.string(forKey: Keys.micStyle), let style = MusicStyle(rawValue: raw) { micStyle = style }
@@ -265,6 +271,12 @@ final class LightController {
     if device.isIncluded, !targets.contains(where: \.isOn) { isOn = false }
     updateEffectLoop()
     persist()
+  }
+
+  /// Switches some strips by themselves, also while the main controls are off.
+  func setPower(_ on: Bool, for strips: [LightDevice]) {
+    hasInteracted = true
+    for device in strips where device.isReady { applySchedule(on, to: device) }
   }
 
   func setPower(_ on: Bool, for device: LightDevice) {
@@ -497,13 +509,69 @@ final class LightController {
     updateEffectLoop()
   }
 
-  /// Makes `device` the only strip that follows the main controls.
-  func controlOnly(_ device: LightDevice) {
-    for other in devices where other.id != device.id && other.isIncluded {
+  /// Makes `strips` the only ones that follow the main controls.
+  func controlOnly(_ strips: [LightDevice]) {
+    let ids = Set(strips.map(\.id))
+    for other in devices where !ids.contains(other.id) && other.isIncluded {
       other.isIncluded = false
       release(other)
     }
-    setIncluded(device, true)
+    for device in strips { setIncluded(device, true) }
+  }
+
+  // MARK: Groups
+
+  func group(of device: LightDevice) -> StripGroup? {
+    device.groupID.flatMap { id in groups.first { $0.id == id } }
+  }
+
+  /// The strips in a group, or the ones without a group.
+  func strips(in group: StripGroup?) -> [LightDevice] {
+    devices.filter { self.group(of: $0)?.id == group?.id }
+  }
+
+  @discardableResult
+  func addGroup(named name: String) -> StripGroup {
+    let group = StripGroup(name: name)
+    groups.append(group)
+    saveGroups()
+    return group
+  }
+
+  func rename(_ group: StripGroup, to name: String) {
+    guard let index = groups.firstIndex(where: { $0.id == group.id }) else { return }
+    groups[index].name = name
+    saveGroups()
+  }
+
+  /// Removes a group. Its strips stay, without a group.
+  func delete(_ group: StripGroup) {
+    for device in devices where device.groupID == group.id { device.groupID = nil }
+    groups.removeAll { $0.id == group.id }
+    saveGroups()
+    bluetooth.save()
+  }
+
+  /// Moves a group up or down by `distance` places.
+  func move(_ group: StripGroup, by distance: Int) {
+    guard let index = groups.firstIndex(where: { $0.id == group.id }), groups.indices.contains(index + distance) else { return }
+    groups.swapAt(index, index + distance)
+    saveGroups()
+  }
+
+  func setGroup(_ id: UUID?, for device: LightDevice) {
+    device.groupID = id
+    bluetooth.save()
+  }
+
+  /// Applies a new order and grouping of the strips.
+  func arrange(_ places: [StripPlace]) {
+    for place in places { device(place.strip)?.groupID = place.group }
+    bluetooth.arrange(places.map(\.strip))
+  }
+
+  private func saveGroups() {
+    if let data = try? JSONEncoder().encode(groups) { UserDefaults.standard.set(data, forKey: Keys.groups) }
   }
 
   /// Stops a strip that no longer follows the controls from running the current effect's hardware modes.

@@ -4,7 +4,6 @@ import SwiftUI
 struct LightView: View {
   @Environment(LightController.self) private var lights
   var onManageStrips: () -> Void
-  var onShowStrip: (LightDevice) -> Void
   @State private var isShowingAppearance = false
   @State private var isShowingSchedules = false
 
@@ -13,7 +12,7 @@ struct LightView: View {
       GeometryReader { proxy in
         let isWide = proxy.size.width > proxy.size.height && proxy.size.width > 600
         VStack(spacing: 0) {
-          DeviceBar(onManage: onManageStrips, onShowDevice: onShowStrip)
+          DeviceBar(onManage: onManageStrips)
             .padding(.top, 4)
           if isWide {
             wideLayout

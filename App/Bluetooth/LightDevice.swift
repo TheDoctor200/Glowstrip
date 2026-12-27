@@ -41,6 +41,9 @@ final class LightDevice: Identifiable {
   /// Which of `logins` to use next.
   @ObservationIgnored var loginAttempt = 0
 
+  /// The group the person put the strip in.
+  var groupID: UUID?
+
   // Schedule
   var schedules: [ScheduleProfile] = []
   /// Up to when the schedule has been carried out, to catch up on what was missed.
@@ -132,6 +135,7 @@ final class LightDevice: Identifiable {
     var schedules: [ScheduleProfile]?
     var scheduleCheckedAt: Date?
     var hasStoredTimers: Bool?
+    var groupID: UUID?
   }
 
   var saved: Saved {
@@ -140,7 +144,7 @@ final class LightDevice: Identifiable {
       familyOverride: familyOverride, colorOrder: colorOrder, isIncluded: isIncluded,
       autoConnect: autoConnect, displayColor: displayColor, meshName: meshName, meshPassword: meshPassword,
       meshAddressBytes: meshAddressBytes, meshAddress: meshAddress, schedules: schedules,
-      scheduleCheckedAt: scheduleCheckedAt, hasStoredTimers: hasStoredTimers
+      scheduleCheckedAt: scheduleCheckedAt, hasStoredTimers: hasStoredTimers, groupID: groupID
     )
   }
 
@@ -159,6 +163,7 @@ final class LightDevice: Identifiable {
     schedules = saved.schedules ?? []
     scheduleCheckedAt = saved.scheduleCheckedAt ?? .now
     hasStoredTimers = saved.hasStoredTimers ?? false
+    groupID = saved.groupID
   }
 }
 

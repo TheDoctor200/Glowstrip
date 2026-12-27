@@ -5,13 +5,12 @@ struct MicView: View {
   @Environment(LightController.self) private var lights
   @Environment(\.appAccent) private var accent
   var onManageStrips: () -> Void
-  var onShowStrip: (LightDevice) -> Void
 
   var body: some View {
     NavigationStack {
       ScrollView {
         VStack(spacing: 22) {
-          DeviceBar(onManage: onManageStrips, onShowDevice: onShowStrip, inset: 16)
+          DeviceBar(onManage: onManageStrips, inset: 16)
 
           Toggle("Listen", isOn: Binding(get: { lights.isMicSyncing }, set: { $0 ? lights.startMicSync() : lights.stopEffect() }))
             .toggleStyle(ListenToggleStyle(accent: accent, level: { lights.audio.frame().level }))

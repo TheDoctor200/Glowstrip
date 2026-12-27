@@ -200,6 +200,15 @@ final class BluetoothManager {
     return device
   }
 
+  /// Puts the strips in a new order.
+  func arrange(_ order: [UUID]) {
+    let places = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+    devices = devices.enumerated()
+      .sorted { (places[$0.element.id] ?? .max, $0.offset) < (places[$1.element.id] ?? .max, $1.offset) }
+      .map(\.element)
+    save()
+  }
+
   func forget(_ device: LightDevice) {
     let id = device.id
     let link = links[id]

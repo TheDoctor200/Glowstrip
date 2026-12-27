@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum AppTab: Hashable {
-  case light, effects, music, mic
+  case light, strips, effects, music, mic
 }
 
 /// The app's tabs, and the strip screens they share.
@@ -15,22 +15,30 @@ struct RootView: View {
   var body: some View {
     TabView(selection: $tab) {
       Tab("Light", image: "Icons/TabLight", value: AppTab.light) {
-        LightView(onManageStrips: { sheet = .strips }, onShowStrip: { sheet = .strip($0.id) })
+        LightView(onManageStrips: { sheet = .strips })
+      }
+      Tab("Strips", image: "Icons/TabStrips", value: AppTab.strips) {
+        StripsView(onManageStrips: { sheet = .strips })
       }
       Tab("Effects", image: "Icons/TabEffects", value: AppTab.effects) {
-        EffectsView(onManageStrips: { sheet = .strips }, onShowStrip: { sheet = .strip($0.id) })
+        EffectsView(onManageStrips: { sheet = .strips })
       }
       Tab("Music", image: "Icons/TabMusic", value: AppTab.music) {
-        MusicView(onManageStrips: { sheet = .strips }, onShowStrip: { sheet = .strip($0.id) })
+        MusicView(onManageStrips: { sheet = .strips })
       }
       Tab("Mic", image: "Icons/TabMic", value: AppTab.mic) {
-        MicView(onManageStrips: { sheet = .strips }, onShowStrip: { sheet = .strip($0.id) })
+        MicView(onManageStrips: { sheet = .strips })
       }
     }
+    .environment(\.showStripSheet, ShowStripSheet(sheet: $sheet))
     .sheet(item: $sheet) { sheet in
       switch sheet {
       case .strips:
         DevicesView()
+      case .organize:
+        OrganizeView()
+      case let .schedule(id):
+        if let device = lights.device(id) { SchedulesView(only: device) }
       case let .strip(id):
         NavigationStack {
           if let device = lights.device(id) {
@@ -58,13 +66,28 @@ struct RootView: View {
 enum StripSheet: Identifiable {
   case strips
   case strip(UUID)
+  case schedule(UUID)
+  case organize
 
   var id: String {
     switch self {
     case .strips: "strips"
     case let .strip(id): "strip-\(id.uuidString)"
+    case let .schedule(id): "schedule-\(id.uuidString)"
+    case .organize: "organize"
     }
   }
+}
+
+/// Opens one of the screens for strips, above whichever tab is showing.
+struct ShowStripSheet {
+  var sheet: Binding<StripSheet?>
+
+  func callAsFunction(_ newSheet: StripSheet) { sheet.wrappedValue = newSheet }
+}
+
+extension EnvironmentValues {
+  @Entry var showStripSheet = ShowStripSheet(sheet: .constant(nil))
 }
 
 /// Turns every strip that follows the controls on or off.

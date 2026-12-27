@@ -10,6 +10,8 @@ An iPhone app for controlling Bluetooth RGB LED strips, such as 5050 and 2835 4-
 - **Music sync**: plays songs from your music library or Files and pulses the strips to every beat, even with the screen locked
 - **Mic sync**: reacts to sound in the room, using the controller's own microphone where it has one
 - **Several strips at once**: choose which strips follow the controls; they reconnect automatically
+- **Strips tab** with every strip at a glance, sorted into groups such as rooms that switch together
+- **Organize** screen to drag strips into order and between groups, with details on each controller
 - **Schedules** for every controller: several time profiles with an on time, an off time and the days they repeat on
 - **Refresh** button that checks and restores all Bluetooth connections at once
 - Color order fix for strips that show the wrong colors (RGB, GRB, BRG and more)

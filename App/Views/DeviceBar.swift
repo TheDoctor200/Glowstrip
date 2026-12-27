@@ -5,7 +5,6 @@ struct DeviceBar: View {
   @Environment(LightController.self) private var lights
   @Environment(\.appAccent) private var accent
   var onManage: () -> Void
-  var onShowDevice: (LightDevice) -> Void
   var inset: CGFloat = 20
 
   var body: some View {
@@ -29,7 +28,7 @@ struct DeviceBar: View {
               .buttonStyle(.plain)
               .glassEffect(.regular.interactive(), in: .circle)
             ForEach(lights.devices) { device in
-              DeviceChip(device: device) { onShowDevice(device) }
+              DeviceChip(device: device)
             }
             Button(action: onManage) {
               Image(systemName: "plus")
@@ -72,8 +71,6 @@ struct RefreshButton: View {
 
 private struct DeviceChip: View {
   let device: LightDevice
-  var onShowDetails: () -> Void
-  @State private var isShowingSchedule = false
   @Environment(LightController.self) private var lights
   @Environment(\.appAccent) private var accent
 
@@ -89,19 +86,34 @@ private struct DeviceChip: View {
     .toggleStyle(ChipToggleStyle(tint: accent))
     .accessibilityLabel("\(device.name), \(device.statusText)")
     .accessibilityHint("Turn on to have this strip follow the controls")
-    .contextMenu {
-      Button("Control Only This Strip", systemImage: "scope") { lights.controlOnly(device) }
-      Button(device.isOn ? "Turn Off" : "Turn On", systemImage: "power") {
-        lights.setPower(!device.isOn, for: device)
-      }
-      .disabled(!device.isReady)
-      Button("Identify", systemImage: "flashlight.on.fill") { lights.identify(device) }
-        .disabled(!device.isReady)
-      Divider()
-      Button("Schedule", image: .Icons.schedule, action: { isShowingSchedule = true })
-      Button("Strip Settings", systemImage: "slider.horizontal.3", action: onShowDetails)
+    .contextMenu { StripMenu(device: device) }
+  }
+}
+
+/// What can be done with one strip.
+struct StripMenu: View {
+  let device: LightDevice
+  @Environment(LightController.self) private var lights
+  @Environment(\.showStripSheet) private var showSheet
+
+  var body: some View {
+    Button("Control Only This Strip", systemImage: "scope") { lights.controlOnly([device]) }
+    Button(device.isOn ? "Turn Off" : "Turn On", systemImage: "power") {
+      lights.setPower(!device.isOn, for: [device])
     }
-    .sheet(isPresented: $isShowingSchedule) { SchedulesView(only: device) }
+    .disabled(!device.isReady)
+    Button("Identify", systemImage: "flashlight.on.fill") { lights.identify(device) }
+      .disabled(!device.isReady)
+    if !lights.groups.isEmpty {
+      Picker("Group", systemImage: "folder", selection: Binding(get: { lights.group(of: device)?.id }, set: { lights.setGroup($0, for: device) })) {
+        Text("No Group").tag(UUID?.none)
+        ForEach(lights.groups) { Text($0.name).tag(Optional($0.id)) }
+      }
+      .pickerStyle(.menu)
+    }
+    Divider()
+    Button("Schedule", image: .Icons.schedule) { showSheet(.schedule(device.id)) }
+    Button("Strip Settings", systemImage: "slider.horizontal.3") { showSheet(.strip(device.id)) }
   }
 }
 

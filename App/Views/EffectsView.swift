@@ -4,7 +4,6 @@ import SwiftUI
 struct EffectsView: View {
   @Environment(LightController.self) private var lights
   var onManageStrips: () -> Void
-  var onShowStrip: (LightDevice) -> Void
   @State private var category: EffectCategory?
 
   private var filtered: [Effect] {
@@ -16,7 +15,7 @@ struct EffectsView: View {
     NavigationStack {
       ScrollView {
         VStack(alignment: .leading, spacing: 18) {
-          DeviceBar(onManage: onManageStrips, onShowDevice: onShowStrip, inset: 16)
+          DeviceBar(onManage: onManageStrips, inset: 16)
           if let effect = lights.activeEffect {
             NowPlayingCard(effect: effect)
               .padding(.horizontal, 16)

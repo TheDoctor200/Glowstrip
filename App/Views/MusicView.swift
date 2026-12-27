@@ -6,7 +6,6 @@ import UniformTypeIdentifiers
 struct MusicView: View {
   @Environment(LightController.self) private var lights
   var onManageStrips: () -> Void
-  var onShowStrip: (LightDevice) -> Void
   @State private var isImportingFiles = false
   @State private var isPickingFromLibrary = false
   @State private var notice: String?
@@ -17,7 +16,7 @@ struct MusicView: View {
     NavigationStack {
       List {
         Section {
-          DeviceBar(onManage: onManageStrips, onShowDevice: onShowStrip, inset: 16)
+          DeviceBar(onManage: onManageStrips, inset: 16)
         }
         .listRowInsets(EdgeInsets())
         .listRowBackground(Color.clear)
