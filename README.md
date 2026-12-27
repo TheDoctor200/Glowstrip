@@ -65,3 +65,7 @@ Open `Glowstrip.xcodeproj` in Xcode 27 or later and run the **Glowstrip** scheme
 ## Credits
 
 Icons by [Phosphor Icons](https://phosphoricons.com), [MIT License](Licenses/Phosphor-Icons.txt).
+
+## License
+
+Glowstrip is available under the [MIT License](LICENSE).
