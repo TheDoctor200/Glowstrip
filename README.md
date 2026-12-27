@@ -13,6 +13,8 @@ An iPhone app for controlling Bluetooth RGB LED strips, such as 5050 and 2835 4-
 - **Strips tab** with every strip at a glance, sorted into groups such as rooms that switch together
 - **Organize** screen to drag strips into order and between groups, with details on each controller
 - **Schedules** for every controller: several time profiles with an on time, an off time and the days they repeat on
+- **Dynamic Island and Lock Screen** controls for power and brightness while your strips are on
+- **Siri and Shortcuts** actions for power, colors, brightness and effects, also in automations
 - **Refresh** button that checks and restores all Bluetooth connections at once
 - Color order fix for strips that show the wrong colors (RGB, GRB, BRG and more)
 - 8 app icons and your choice of accent color
@@ -52,9 +54,26 @@ ELK-BLEDOM and ELK-BLEDOB controllers have their own clock, so they switch even 
 
 Other controllers can't keep time. Glowstrip switches them while it's running, and otherwise sends a notification that switches the strip with one tap.
 
+## Dynamic Island
+
+While your strips are on, the Dynamic Island shows their brightness in the color they have. Hold it for the power button and the brightness. iPhones without a Dynamic Island show the same on the Lock Screen. It leaves shortly after the strips are switched off, and iOS removes it after 8 hours at the latest. You can turn it off in Glowstrip's settings.
+
+## Siri and Shortcuts
+
+| Action | What it does |
+| --- | --- |
+| Turn Lights On or Off | Switches all strips that follow the controls, or one strip or group |
+| Toggle Lights | Same, but switches to the opposite |
+| Set Light Color | 16 colors and whites |
+| Set Light Brightness | 1 to 100 percent |
+| Start Light Effect, Stop Light Effect | Effects that your iPhone has to play open Glowstrip |
+| Check If Lights Are On | For conditions in your own shortcuts |
+
+Say, for example, "Turn on Glowstrip", "Set Glowstrip to blue" or "Toggle Glowstrip". The actions also work while Glowstrip is closed, as long as the strips are in range. You can turn them off in Glowstrip's settings.
+
 ## Install
 
-Download `Glowstrip.ipa` from [Releases](../../releases) and install it with a sideloading tool such as AltStore or Sideloadly. The IPA is unsigned, so the tool signs it with your own Apple ID.
+Download `Glowstrip.ipa` from [Releases](../../releases) and install it with a sideloading tool such as AltStore or Sideloadly. The IPA is unsigned, so the tool signs it with your own Apple ID. If the tool asks about app extensions, keep them: the Dynamic Island needs one.
 
 Requires iOS 26 or later.
 

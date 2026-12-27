@@ -238,6 +238,16 @@ final class BluetoothManager {
     if link?.write != nil { try? await Task.sleep(for: .milliseconds(100)) }
   }
 
+  /// Waits until some strips have received everything that was sent to them.
+  func flush(_ devices: [LightDevice]) async {
+    let pending = devices.filter(\.isReady).compactMap { links[$0.id] }
+    for _ in 0..<40 where pending.contains(where: { $0.write != nil && (!$0.queue.isEmpty || $0.stream != nil) }) {
+      try? await Task.sleep(for: .milliseconds(50))
+    }
+    // The last one still has to be sent over the air.
+    try? await Task.sleep(for: .milliseconds(150))
+  }
+
   func connect(_ device: LightDevice) {
     device.autoConnect = true
     device.isUnsupported = false

@@ -4,7 +4,7 @@ import SwiftUI
 struct LightView: View {
   @Environment(LightController.self) private var lights
   var onManageStrips: () -> Void
-  @State private var isShowingAppearance = false
+  @State private var isShowingSettings = false
   @State private var isShowingSchedules = false
 
   var body: some View {
@@ -26,7 +26,7 @@ struct LightView: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .topBarLeading) {
-          Button("Appearance", systemImage: "paintbrush.pointed.fill") { isShowingAppearance = true }
+          Button("Settings", image: .Icons.settings) { isShowingSettings = true }
         }
         ToolbarItem(placement: .topBarTrailing) {
           Button("Schedule", image: .Icons.schedule) { isShowingSchedules = true }
@@ -39,8 +39,8 @@ struct LightView: View {
       .sheet(isPresented: $isShowingSchedules) {
         SchedulesView()
       }
-      .sheet(isPresented: $isShowingAppearance) {
-        AppearanceView()
+      .sheet(isPresented: $isShowingSettings) {
+        SettingsView()
       }
     }
   }

@@ -13,6 +13,9 @@ enum LightMode: String, CaseIterable, Identifiable {
 @MainActor
 @Observable
 final class LightController {
+  /// The one the app, its shortcuts and the Dynamic Island use.
+  static let shared = LightController()
+
   // MARK: State
 
   private(set) var mode: LightMode = .color
@@ -50,6 +53,7 @@ final class LightController {
   /// The person's groups of strips, in their order.
   private(set) var groups: [StripGroup] = []
   @ObservationIgnored private(set) lazy var schedule = ScheduleRunner(lights: self)
+  @ObservationIgnored private(set) lazy var island = IslandController(lights: self)
 
   @ObservationIgnored private var hasInteracted = false
   @ObservationIgnored private var hardwareEffectDevices: Set<UUID> = []
@@ -112,6 +116,37 @@ final class LightController {
       if !self.isMusicSyncing { self.startMusicSync() }
     }
     schedule.start()
+    IslandCommand.perform = { [weak self] in await self?.perform($0) }
+  }
+
+  /// Carries out a button in the Dynamic Island, even if the app was closed.
+  private func perform(_ command: IslandCommand) async {
+    switch command {
+    case let .power(on):
+      setPower(on)
+    case let .brightness(change):
+      // In even steps, but never all the way down to where the strips look off.
+      let percent = Int((brightness * 100).rounded()) + change
+      setBrightness(Double(min(max(percent, 5), 100)) / 100)
+      persist()
+    }
+    await island.refresh(fromShortcut: true)
+    _ = await deliver(to: targets)
+    await island.refresh(fromShortcut: true)
+  }
+
+  /// Waits until some strips have what was just changed, and returns the ones that got it. Strips that are
+  /// still connecting, because the app was closed, get it as soon as they're ready.
+  func deliver(to strips: [LightDevice]) async -> [LightDevice] {
+    let wanted = strips.filter(\.autoConnect)
+    for _ in 0..<48 {
+      if [.poweredOff, .unauthorized, .unsupported].contains(bluetooth.availability) { break }
+      if wanted.allSatisfy({ $0.isReady || $0.isLocked || $0.isUnsupported }) { break }
+      try? await Task.sleep(for: .milliseconds(250))
+    }
+    let ready = wanted.filter(\.isReady)
+    await bluetooth.flush(ready)
+    return ready
   }
 
   // MARK: Derived values
@@ -193,6 +228,11 @@ final class LightController {
     mode = newMode
     showStaticColor()
     persist()
+  }
+
+  /// Sends the current color once more.
+  func selectAgain() {
+    showStaticColor()
   }
 
   func toggleFavorite() {
@@ -277,6 +317,12 @@ final class LightController {
   func setPower(_ on: Bool, for strips: [LightDevice]) {
     hasInteracted = true
     for device in strips where device.isReady { applySchedule(on, to: device) }
+  }
+
+  /// Switches some strips from a shortcut. Ones that aren't connected follow once they are.
+  func switchStrips(_ on: Bool, _ strips: [LightDevice]) {
+    hasInteracted = true
+    for device in strips { applySchedule(on, to: device) }
   }
 
   func setPower(_ on: Bool, for device: LightDevice) {
@@ -646,6 +692,7 @@ final class LightController {
 
   /// The microphone stops while the app is in the background, so music effects restart it on return.
   func resumeAfterBackground() {
+    island.appDidOpen()
     schedule.runDueEvents()
     for device in devices { schedule.storeTimers(in: device, setsClock: true) }
     guard isMicSyncing else { return }

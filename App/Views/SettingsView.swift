@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 import UIKit
 
@@ -22,11 +23,14 @@ struct AppIconOption: Identifiable {
   ]
 }
 
-/// The app's accent color and Home Screen icon.
-struct AppearanceView: View {
+/// The Dynamic Island, shortcuts, and the app's accent color and Home Screen icon.
+struct SettingsView: View {
+  @Environment(LightController.self) private var lights
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.openURL) private var openURL
   @Environment(\.appAccent) private var accent
   @AppStorage(AppAccent.storageKey) private var accentHex = ""
+  @AppStorage(ShortcutRunner.enabledKey) private var allowsShortcuts = true
   @State private var currentIcon = UIApplication.shared.alternateIconName
   @State private var errorMessage: String?
 
@@ -34,12 +38,14 @@ struct AppearanceView: View {
     NavigationStack {
       ScrollView {
         VStack(alignment: .leading, spacing: 28) {
+          islandSection
+          shortcutsSection
           accentSection
           iconSection
         }
         .padding(20)
       }
-      .navigationTitle("Appearance")
+      .navigationTitle("Settings")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .confirmationAction) {
@@ -53,6 +59,39 @@ struct AppearanceView: View {
       }
     }
     .presentationDetents([.medium, .large])
+  }
+
+  // MARK: Dynamic Island and Shortcuts
+
+  private var islandSection: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Toggle("Dynamic Island", isOn: Binding(get: { lights.island.isEnabled }, set: { lights.island.setEnabled($0) }))
+        .font(.headline)
+      Text("While your strips are on, control them from the Dynamic Island and the Lock Screen.")
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+      if lights.island.isEnabled, !lights.island.isAllowed {
+        Button("Allow Live Activities in Settings") {
+          if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+        }
+        .font(.subheadline.weight(.semibold))
+      }
+    }
+  }
+
+  private var shortcutsSection: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Toggle("Siri & Shortcuts", isOn: $allowsShortcuts)
+        .font(.headline)
+      Text("Switch strips, colors, brightness and effects with Siri, the Shortcuts app and automations.")
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+      if allowsShortcuts {
+        ShortcutsLink()
+          .shortcutsLinkStyle(.dark)
+          .padding(.top, 4)
+      }
+    }
   }
 
   // MARK: Accent color

@@ -26,10 +26,27 @@
         },
       ],
     }, {
+      "kind": "folder",
+      "path": "Island",
+      "target-membership": [
+        "GlowstripIsland",
+      ],
+      "membership-exceptions": [
+        {
+          "target": "GlowstripIsland",
+          "exclusions": [
+            "Info.plist",
+          ],
+        },
+      ],
+    },
+    { "kind": "folder", "path": "Shared", "target-membership": [ "Glowstrip", "GlowstripIsland" ] },
+    {
       "kind": "group",
       "name": "Products",
       "children": [
         { "path": "<PRODUCTS>/Glowstrip.app", "id": "6FCFE669AD08195F38AEBFAD", "type": "wrapper.application", "index": false },
+        { "path": "<PRODUCTS>/GlowstripIsland.appex", "id": "A1D000000000000000000001", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "Glowstrip/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
       ],
     },
   ],
@@ -40,26 +57,62 @@
       "product": "Products/Glowstrip.app",
       "product-type": "application",
       "legacy-provisioning-style": "automatic",
+      "dependencies": [
+        "GlowstripIsland",
+      ],
       "build-phases": [
         "compile-sources",
         "resources",
+        {
+          "kind": "copy",
+          "name": "Embed Foundation Extensions",
+          "bundle-base-path": "plugins-directory",
+        },
       ],
       "build-settings": {
         "ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES": "AppIcon-Sunset AppIcon-Ocean AppIcon-Mint AppIcon-Neon AppIcon-Sparkle AppIcon-Midnight AppIcon-Daylight",
         "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
         "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
         "CODE_SIGN_IDENTITY": "iPhone Developer",
-        "CURRENT_PROJECT_VERSION": "7",
+        "CURRENT_PROJECT_VERSION": "8",
         "INFOPLIST_FILE": "App/Info.plist",
         "IPHONEOS_DEPLOYMENT_TARGET": "26.0",
         "LD_RUNPATH_SEARCH_PATHS": [
           "$(inherited)",
           "@executable_path/Frameworks",
         ],
-        "MARKETING_VERSION": "1.4",
+        "MARKETING_VERSION": "1.5",
         "PRODUCT_BUNDLE_IDENTIFIER": "io.github.thedoctor200.glowstrip",
         "PRODUCT_NAME": "$(TARGET_NAME)",
         "SDKROOT": "iphoneos",
+        "SWIFT_VERSION": "5.0",
+        "TARGETED_DEVICE_FAMILY": "1",
+      },
+    }, {
+      "name": "GlowstripIsland",
+      "id": "A1D000000000000000000005",
+      "product": "Products/GlowstripIsland.appex",
+      "product-type": "app-extension",
+      "legacy-provisioning-style": "automatic",
+      "build-phases": [
+        "compile-sources",
+        "resources",
+      ],
+      "build-settings": {
+        "CODE_SIGN_IDENTITY": "iPhone Developer",
+        "CURRENT_PROJECT_VERSION": "8",
+        "INFOPLIST_FILE": "Island/Info.plist",
+        "IPHONEOS_DEPLOYMENT_TARGET": "26.0",
+        "LD_RUNPATH_SEARCH_PATHS": [
+          "$(inherited)",
+          "@executable_path/Frameworks",
+          "@executable_path/../../Frameworks",
+        ],
+        "MARKETING_VERSION": "1.5",
+        "PRODUCT_BUNDLE_IDENTIFIER": "io.github.thedoctor200.glowstrip.island",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "SDKROOT": "iphoneos",
+        "SKIP_INSTALL": "YES",
         "SWIFT_VERSION": "5.0",
         "TARGETED_DEVICE_FAMILY": "1",
       },
