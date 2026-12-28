@@ -8,9 +8,9 @@ struct DeviceBar: View {
   var inset: CGFloat = 20
 
   var body: some View {
-    ScrollView(.horizontal, showsIndicators: false) {
+    ChipRow {
       GlassEffectContainer(spacing: 8) {
-        HStack(spacing: 8) {
+        ChipStack(spacing: 8) {
           if lights.devices.isEmpty {
             Button(action: onManage) {
               Label("Add LED Strips", systemImage: "plus")
@@ -45,7 +45,6 @@ struct DeviceBar: View {
         .padding(.vertical, 6)
       }
     }
-    .scrollClipDisabled()
   }
 }
 

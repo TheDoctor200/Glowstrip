@@ -75,8 +75,7 @@ final class MusicPlayer {
   func play(_ song: Song) {
     do {
       let file = try AVAudioFile(forReading: Self.folder.appending(path: song.fileName))
-      try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
-      try AVAudioSession.sharedInstance().setActive(true)
+      try activateSession()
       scheduleToken += 1
       node.stop()
       engine.connect(node, to: engine.mainMixerNode, format: file.processingFormat)
@@ -106,8 +105,7 @@ final class MusicPlayer {
       return
     }
     do {
-      try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
-      try AVAudioSession.sharedInstance().setActive(true)
+      try activateSession()
       if !engine.isRunning { try engine.start() }
       node.play()
       isPlaying = true
@@ -151,6 +149,13 @@ final class MusicPlayer {
     pausedTime = Double(frame) / file.processingFormat.sampleRate
     if wasPlaying { node.play() }
     updateNowPlaying()
+  }
+
+  private func activateSession() throws {
+    #if os(iOS)
+    try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+    try AVAudioSession.sharedInstance().setActive(true)
+    #endif
   }
 
   private func schedule(from frame: AVAudioFramePosition) {
@@ -230,6 +235,7 @@ final class MusicPlayer {
     return failed
   }
 
+  #if os(iOS)
   /// Copies songs from the music library. Protected and cloud-only songs can't be read. Returns how many failed.
   func importLibraryItems(_ items: [MPMediaItem]) async -> Int {
     isImporting = true
@@ -254,6 +260,7 @@ final class MusicPlayer {
     }
     return failed
   }
+  #endif
 
   private static func details(of url: URL, fallbackTitle: String) async -> (title: String, artist: String?) {
     let asset = AVURLAsset(url: url)
@@ -279,6 +286,9 @@ final class MusicPlayer {
   private func updateNowPlaying() {
     guard let song = current else {
       MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+      #if os(macOS)
+      MPNowPlayingInfoCenter.default().playbackState = .stopped
+      #endif
       return
     }
     var info: [String: Any] = [
@@ -289,6 +299,10 @@ final class MusicPlayer {
     ]
     if let artist = song.artist { info[MPMediaItemPropertyArtist] = artist }
     MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+    #if os(macOS)
+    // macOS can't tell by itself which app is playing.
+    MPNowPlayingInfoCenter.default().playbackState = isPlaying ? .playing : .paused
+    #endif
   }
 
   private func setUpRemoteCommands() {
@@ -322,6 +336,7 @@ final class MusicPlayer {
 
   private func observeInterruptions() {
     let center = NotificationCenter.default
+    #if os(iOS)
     observers.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
       let began = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue
       Task { @MainActor in if began { self?.pause() } }
@@ -331,6 +346,7 @@ final class MusicPlayer {
       let oldDeviceGone = (note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt) == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue
       Task { @MainActor in if oldDeviceGone { self?.pause() } }
     })
+    #endif
     observers.append(center.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
       Task { @MainActor in self?.restartAfterConfigurationChange() }
     })

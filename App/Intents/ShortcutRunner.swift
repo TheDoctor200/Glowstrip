@@ -59,7 +59,9 @@ enum ShortcutRunner {
   private static func deliver(to strips: [LightDevice]) async throws {
     let lights = LightController.shared
     let reached = await lights.deliver(to: strips)
+    #if os(iOS)
     await lights.island.refresh(fromShortcut: true)
+    #endif
     if reached.isEmpty {
       switch lights.bluetooth.availability {
       case .poweredOff, .unsupported: throw ShortcutError.bluetoothOff

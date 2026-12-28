@@ -29,7 +29,6 @@ struct SettingsView: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(\.openURL) private var openURL
   @Environment(\.appAccent) private var accent
-  @AppStorage(AppAccent.storageKey) private var accentHex = ""
   @AppStorage(ShortcutRunner.enabledKey) private var allowsShortcuts = true
   @State private var currentIcon = UIApplication.shared.alternateIconName
   @State private var errorMessage: String?
@@ -40,7 +39,7 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 28) {
           islandSection
           shortcutsSection
-          accentSection
+          AccentPicker()
           iconSection
         }
         .padding(20)
@@ -72,7 +71,7 @@ struct SettingsView: View {
         .foregroundStyle(.secondary)
       if lights.island.isEnabled, !lights.island.isAllowed {
         Button("Allow Live Activities in Settings") {
-          if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+          if let url = SystemSettings.app.url { openURL(url) }
         }
         .font(.subheadline.weight(.semibold))
       }
@@ -92,52 +91,6 @@ struct SettingsView: View {
           .padding(.top, 4)
       }
     }
-  }
-
-  // MARK: Accent color
-
-  private var accentSection: some View {
-    VStack(alignment: .leading, spacing: 14) {
-      Text("Accent Color")
-        .font(.headline)
-      LazyVGrid(columns: [GridItem(.adaptive(minimum: 40), spacing: 10)], spacing: 12) {
-        ForEach(AppAccent.presets, id: \.name) { preset in
-          accentSwatch(name: preset.name, hex: preset.hex)
-        }
-        ColorPicker(
-          "Custom Color",
-          selection: Binding(get: { accent }, set: { accentHex = AppAccent.hex(of: $0) }),
-          supportsOpacity: false
-        )
-        .labelsHidden()
-        .frame(width: 40, height: 40)
-      }
-    }
-  }
-
-  private func accentSwatch(name: String, hex: String) -> some View {
-    let isSelected = accentHex == hex
-    return Button {
-      accentHex = hex
-    } label: {
-      Circle()
-        .fill(AppAccent.color(forHex: hex))
-        .frame(width: 32, height: 32)
-        .overlay {
-          if isSelected {
-            Image(systemName: "checkmark")
-              .font(.footnote.weight(.bold))
-              .foregroundStyle(.white)
-          }
-        }
-        .padding(4)
-        .overlay { Circle().strokeBorder(.white.opacity(isSelected ? 0.9 : 0), lineWidth: 2) }
-        .contentShape(Circle())
-    }
-    .buttonStyle(.plain)
-    .accessibilityLabel(name)
-    .accessibilityAddTraits(isSelected ? .isSelected : [])
-    .sensoryFeedback(.selection, trigger: isSelected) { _, new in new }
   }
 
   // MARK: App icon

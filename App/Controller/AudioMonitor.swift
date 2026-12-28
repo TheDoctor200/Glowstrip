@@ -79,7 +79,7 @@ enum AudioAnalysis {
   }
 }
 
-/// Listens to the iPhone's microphone for the Mic tab.
+/// Listens to the device's microphone for the Mic tab.
 @MainActor
 @Observable
 final class AudioMonitor {
@@ -117,9 +117,11 @@ final class AudioMonitor {
       return
     }
     do {
+      #if os(iOS)
       let session = AVAudioSession.sharedInstance()
       try session.setCategory(.playAndRecord, mode: .measurement, options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
       try session.setActive(true)
+      #endif
       let engine = AVAudioEngine()
       let input = engine.inputNode
       let format = input.outputFormat(forBus: 0)
@@ -144,7 +146,9 @@ final class AudioMonitor {
       engine.inputNode.removeTap(onBus: 0)
       engine.stop()
       self.engine = nil
+      #if os(iOS)
       try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+      #endif
     }
     tracker.reset()
     status = .idle

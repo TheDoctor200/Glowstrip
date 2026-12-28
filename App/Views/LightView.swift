@@ -25,9 +25,11 @@ struct LightView: View {
       .navigationTitle("Glowstrip")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
+        #if os(iOS)
         ToolbarItem(placement: .topBarLeading) {
           Button("Settings", image: .Icons.settings) { isShowingSettings = true }
         }
+        #endif
         ToolbarItem(placement: .topBarTrailing) {
           Button("Schedule", image: .Icons.schedule) { isShowingSchedules = true }
         }
@@ -38,10 +40,13 @@ struct LightView: View {
       }
       .sheet(isPresented: $isShowingSchedules) {
         SchedulesView()
+          .sheetSize()
       }
+      #if os(iOS)
       .sheet(isPresented: $isShowingSettings) {
         SettingsView()
       }
+      #endif
     }
   }
 
@@ -102,6 +107,7 @@ struct LightView: View {
       }
     }
     .pickerStyle(.segmented)
+    .labelsHidden()
     .frame(maxWidth: 280)
   }
 

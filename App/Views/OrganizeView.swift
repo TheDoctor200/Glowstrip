@@ -48,16 +48,19 @@ struct OrganizeView: View {
             moved.move(fromOffsets: source, toOffset: destination)
             withAnimation { lights.arrange(OrganizerRow.places(in: moved)) }
           }
+          ListNote(.row, note)
         } footer: {
-          Text("Drag a strip by its handle to sort it or move it to another group. The order also applies to the strips at the top of the other tabs.")
+          ListNote(.footer, note)
         }
       }
+      #if os(iOS)
       // Shows the drag handles right away.
       .environment(\.editMode, .constant(.active))
+      #endif
       .navigationTitle("Organize")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
-        ToolbarItem(placement: .topBarLeading) {
+        ToolbarItem(placement: .sheetLeading) {
           Button("New Group", systemImage: "folder.badge.plus") {
             name = ""
             naming = .new
@@ -73,6 +76,10 @@ struct OrganizeView: View {
         Button("Save") { save(naming) }
       }
     }
+  }
+
+  private var note: String {
+    "Drag a strip\(Platform.dragHint) to sort it or move it to another group. The order also applies to the strips at the top of the other tabs."
   }
 
   private var alertTitle: String {
@@ -120,6 +127,8 @@ private struct GroupTitleRow: View {
         }
         .labelStyle(.iconOnly)
         .buttonStyle(.borderless)
+        .menuIndicator(.hidden)
+        .fixedSize()
       } else {
         Text("No Group")
           .font(.headline)
@@ -161,6 +170,8 @@ private struct OrganizerStripRow: View {
       }
       .labelStyle(.iconOnly)
       .buttonStyle(.borderless)
+      .menuIndicator(.hidden)
+      .fixedSize()
     }
     .padding(.vertical, 2)
   }

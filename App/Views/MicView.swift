@@ -23,7 +23,10 @@ struct MicView: View {
             .padding(.horizontal, 32)
 
           VStack(alignment: .leading, spacing: 14) {
-            Toggle("Use Controller Mic", isOn: Binding(get: { lights.usesControllerMic }, set: { lights.setUsesControllerMic($0) }))
+            Toggle(isOn: Binding(get: { lights.usesControllerMic }, set: { lights.setUsesControllerMic($0) })) {
+              Text("Use Controller Mic")
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
             Text(controllerMicNote)
               .font(.footnote)
               .foregroundStyle(.secondary)
@@ -43,6 +46,7 @@ struct MicView: View {
             } onEditingChanged: { editing in
               if !editing { lights.persist() }
             }
+            .labelsHidden()
           }
           .padding(16)
           .glassEffect(.regular, in: .rect(cornerRadius: 24))
@@ -53,7 +57,7 @@ struct MicView: View {
               .font(.headline)
               .padding(.horizontal, 20)
             MusicStylePicker(selection: Binding(get: { lights.micStyle }, set: { lights.setMicStyle($0) }))
-            Text("How strips react when they follow the iPhone’s mic.")
+            Text("How strips react when they follow the \(Platform.device)’s mic.")
               .font(.footnote)
               .foregroundStyle(.secondary)
               .padding(.horizontal, 20)
@@ -73,18 +77,18 @@ struct MicView: View {
   }
 
   private var status: String {
-    guard lights.isMicSyncing else { return "Tap to make your strips react to music and sound around you." }
+    guard lights.isMicSyncing else { return "\(Platform.tap) to make your strips react to music and sound around you." }
     if lights.isOnlyUsingControllerMics { return "Your strips are listening with their own mic, even when Glowstrip is closed." }
     switch lights.audio.status {
-    case .denied: return "Microphone access is off. Turn it on in Settings › Apps › Glowstrip."
-    case .unavailable: return "The iPhone’s microphone isn’t available right now."
-    default: return "Listening through this iPhone’s mic."
+    case .denied: return "Microphone access is off. Turn it on in \(Platform.microphoneSettingsPath)."
+    case .unavailable: return "The \(Platform.device)’s microphone isn’t available right now."
+    default: return "Listening through this \(Platform.device)’s mic."
     }
   }
 
   private var controllerMicNote: String {
     let capable = lights.targets.filter { $0.family.hasBuiltInMicCommands }.map(\.name)
-    let support = "ELK-BLEDOM and MELK controllers with a built-in mic listen by themselves. Other strips follow this iPhone’s mic."
+    let support = "ELK-BLEDOM and MELK controllers with a built-in mic listen by themselves. Other strips follow this \(Platform.device)’s mic."
     guard lights.usesControllerMic, !capable.isEmpty else { return support }
     return "\(capable.formatted(.list(type: .and))) can use \(capable.count == 1 ? "its" : "their") own mic. " + support
   }

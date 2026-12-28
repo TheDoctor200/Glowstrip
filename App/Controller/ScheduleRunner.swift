@@ -216,7 +216,7 @@ final class ScheduleRunner: NSObject {
     return Dictionary(grouping: appEvents(of: device)) { Moment(minute: $0.minute, turnsOn: $0.turnsOn) }.flatMap { moment, events in
       let content = UNMutableNotificationContent()
       content.title = device.name
-      content.body = moment.turnsOn ? "It’s time to turn on. Tap to switch the strip on." : "It’s time to turn off. Tap to switch the strip off."
+      content.body = moment.turnsOn ? "It’s time to turn on. \(Platform.tap) to switch the strip on." : "It’s time to turn off. \(Platform.tap) to switch the strip off."
       content.categoryIdentifier = moment.turnsOn ? Notifications.turnOn : Notifications.turnOff
       content.userInfo = [Notifications.deviceKey: device.id.uuidString]
       var time = DateComponents(hour: moment.minute / 60, minute: moment.minute % 60)

@@ -52,9 +52,9 @@ private struct CategoryBar: View {
   @Environment(\.appAccent) private var accent
 
   var body: some View {
-    ScrollView(.horizontal, showsIndicators: false) {
+    ChipRow {
       GlassEffectContainer(spacing: 8) {
-        HStack(spacing: 8) {
+        ChipStack(spacing: 8) {
           chip(title: "All", symbol: "square.grid.2x2.fill", value: nil)
           ForEach(EffectCategory.allCases.filter { $0 != .music }) { category in
             chip(title: category.title, symbol: category.symbol, value: category)
@@ -64,7 +64,6 @@ private struct CategoryBar: View {
         .padding(.vertical, 4)
       }
     }
-    .scrollClipDisabled()
   }
 
   private func chip(title: String, symbol: String, value: EffectCategory?) -> some View {
@@ -244,6 +243,7 @@ private struct NowPlayingCard: View {
         } onEditingChanged: { editing in
           if !editing { lights.persist() }
         }
+        .labelsHidden()
       }
 
       Label(note, systemImage: noteSymbol)
@@ -263,19 +263,19 @@ private struct NowPlayingCard: View {
     }
     if effect.isMusic {
       switch lights.audio.status {
-      case .denied: return "Microphone access is off. Turn it on in Settings › Privacy › Microphone."
+      case .denied: return "Microphone access is off. Turn it on in \(Platform.microphoneSettingsPath)."
       case .unavailable: return "The microphone isn’t available right now."
-      default: return "Listening through the microphone. Play music nearby or on this iPhone."
+      default: return "Listening through the microphone. Play music nearby or on this \(Platform.device)."
       }
     }
     if effect.isStatic { return "A steady scene on every strip that follows the controls." }
-    if lights.isStreamingEffect { return "Playing in sync from this iPhone. Keep Glowstrip open." }
+    if lights.isStreamingEffect { return "Playing in sync from this \(Platform.device). Keep Glowstrip open." }
     return "Running on the controllers, so it keeps going after you close Glowstrip."
   }
 
   private var noteSymbol: String {
     if effect.isMusic { return "microphone.fill" }
     if effect.isStatic { return "lightbulb.fill" }
-    return lights.isStreamingEffect ? "iphone" : "cpu"
+    return lights.isStreamingEffect ? Platform.symbol : "cpu"
   }
 }

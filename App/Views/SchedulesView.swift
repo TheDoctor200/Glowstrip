@@ -56,7 +56,7 @@ private struct ScheduleList: View {
   }
 
   var body: some View {
-    List {
+    PanelList {
       NotificationHint()
       ForEach(devices) { device in
         StripScheduleSection(device: device, showsName: showsNames) { editing = Target(device: device, profile: $0) }
@@ -66,6 +66,7 @@ private struct ScheduleList: View {
     // and they'd close each other along with this screen.
     .sheet(item: $editing) { target in
       ScheduleEditor(device: target.device, profile: target.profile)
+        .sheetSize(width: 460, height: 540)
     }
   }
 }
@@ -85,7 +86,7 @@ private struct NotificationHint: View {
             .font(.subheadline)
             .foregroundStyle(.secondary)
           Button("Open Settings") {
-            if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+            if let url = SystemSettings.notifications.url { openURL(url) }
           }
           .buttonStyle(.borderedProminent)
         }
@@ -128,7 +129,7 @@ private struct StripScheduleSection: View {
 
   private var note: String {
     guard device.family.hasControllerTimers else {
-      return "Switches while Glowstrip is running. When it’s closed, you get a notification that switches the strip with one tap, or it catches up the next time you open it."
+      return "Switches while Glowstrip is running. When it’s closed, you get a notification that switches the strip with one \(Platform.tap.lowercased()), or it catches up the next time you open it."
     }
     guard lights.schedule.appEvents(of: device).isEmpty else {
       return "This controller holds one time to turn on and one to turn off. Glowstrip stores the next ones whenever it’s connected, and takes care of the others with a notification."

@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 extension EnvironmentValues {
   /// The accent color the person chose, for views that need the color itself, such as glass tints.
@@ -28,11 +27,16 @@ enum AppAccent {
   }
 
   static func hex(of color: Color) -> String {
+    #if os(iOS)
     var red: CGFloat = 0
     var green: CGFloat = 0
     var blue: CGFloat = 0
     var alpha: CGFloat = 0
     UIColor(color).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
     return RGB(Double(red), Double(green), Double(blue)).hex
+    #else
+    guard let color = NSColor(color).usingColorSpace(.sRGB) else { return "" }
+    return RGB(color.redComponent, color.greenComponent, color.blueComponent).hex
+    #endif
   }
 }

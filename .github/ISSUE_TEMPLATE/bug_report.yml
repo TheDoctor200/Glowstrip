@@ -23,5 +23,5 @@ body:
   - type: input
     id: ios-version
     attributes:
-      label: iOS version
+      label: iOS or macOS version
       placeholder: "26.2"

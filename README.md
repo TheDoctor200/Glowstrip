@@ -1,6 +1,6 @@
 # Glowstrip
 
-An iPhone app for controlling Bluetooth RGB LED strips, such as 5050 and 2835 4-pin strips. Control one strip or several at once.
+An iPhone and Mac app for controlling Bluetooth RGB LED strips, such as 5050 and 2835 4-pin strips. Control one strip or several at once.
 
 ## Features
 
@@ -71,15 +71,35 @@ While your strips are on, the Dynamic Island shows their brightness in the color
 
 Say, for example, "Turn on Glowstrip", "Set Glowstrip to blue" or "Toggle Glowstrip". The actions also work while Glowstrip is closed, as long as the strips are in range. You can turn them off in Glowstrip's settings.
 
-## Install
+## Glowstrip for Mac
+
+The Mac app connects to the strips itself, so it works without the iPhone. It has the same controls, effects, music and mic sync, schedules and shortcuts, plus:
+
+- **Menu bar panel** with power, brightness, colors and a switch for every strip
+- **Keeps running in the menu bar** after you close the window, so schedules and effects go on. It can also open at login; both are in Settings (⌘,)
+- **Keyboard shortcuts**: ⌘L on or off, ⌘↑ and ⌘↓ brightness, ⌘. stop effect, ⌘R refresh, ⌘1 – ⌘5 sections
+- **Drag audio files** into Music to add them
+
+Add your strips on the Mac once: iPhone and Mac each keep their own strips, groups and schedules. Most controllers accept only one connection at a time, so only one of the two can control a strip. To switch to the iPhone, choose **Disconnect** in the menu bar panel. To switch to the Mac, disconnect the strip on the iPhone or close Glowstrip there.
+
+## Install on iPhone
 
 Download `Glowstrip.ipa` from [Releases](../../releases) and install it with a sideloading tool such as AltStore or Sideloadly. The IPA is unsigned, so the tool signs it with your own Apple ID. If the tool asks about app extensions, keep them: the Dynamic Island needs one.
 
 Requires iOS 26 or later.
 
+## Install on Mac
+
+1. Download `Glowstrip-Mac.dmg` from [Releases](../../releases), open it and drag Glowstrip into Applications.
+2. Open Glowstrip. macOS blocks it the first time, because the app isn't notarized by Apple.
+3. Go to System Settings › Privacy & Security, scroll down and click **Open Anyway**.
+4. Allow Bluetooth when macOS asks.
+
+Requires macOS 26 or later, on Apple silicon or Intel.
+
 ## Build from source
 
-Open `Glowstrip.xcodeproj` in Xcode 27 or later and run the **Glowstrip** scheme on your iPhone. Bluetooth doesn't work in the Simulator.
+Open `Glowstrip.xcodeproj` in Xcode 27 or later and run the **Glowstrip** scheme on your iPhone, or **GlowstripMac** on your Mac. Bluetooth doesn't work in the Simulator.
 
 ## Credits
 

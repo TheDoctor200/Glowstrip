@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 /// Finds nearby controllers and manages the strips the person has added.
 struct DevicesView: View {
@@ -10,7 +9,7 @@ struct DevicesView: View {
 
   var body: some View {
     NavigationStack {
-      List {
+      PanelList {
         if bluetooth.availability != .poweredOn {
           Section {
             BluetoothStatusRow(availability: bluetooth.availability)
@@ -99,7 +98,7 @@ struct DevicesView: View {
         ToolbarItem(placement: .confirmationAction) {
           Button("Done") { dismiss() }
         }
-        ToolbarItem(placement: .topBarLeading) {
+        ToolbarItem(placement: .sheetLeading) {
           RefreshButton()
         }
       }
@@ -181,7 +180,7 @@ private struct AboutSection: View {
     components?.queryItems = [
       URLQueryItem(name: "template", value: template),
       URLQueryItem(name: "app-version", value: versionNumber),
-      URLQueryItem(name: "ios-version", value: UIDevice.current.systemVersion),
+      URLQueryItem(name: "ios-version", value: Platform.systemVersion),
     ]
     return Link(destination: components?.url ?? Self.githubURL) {
       HStack {
@@ -207,7 +206,7 @@ private struct BluetoothStatusRow: View {
       Text(message)
         .font(.subheadline)
         .foregroundStyle(.secondary)
-      if availability == .unauthorized, let url = URL(string: UIApplication.openSettingsURLString) {
+      if availability == .unauthorized, let url = SystemSettings.bluetooth.url {
         Button("Open Settings") { openURL(url) }
           .buttonStyle(.borderedProminent)
       }
@@ -391,13 +390,15 @@ struct DeviceDetailView: View {
       } header: {
         Text("Colors")
       } footer: {
-        Text("If the strip shows the wrong colors, tap a test color and change the order until the strip matches.")
+        Text("If the strip shows the wrong colors, \(Platform.tap.lowercased()) a test color and change the order until the strip matches.")
       }
 
       if device.family == .haoDeng {
         Section {
           TextField("Mesh Name", text: $meshName, prompt: Text(device.advertisedName.isEmpty ? TelinkMesh.defaultName : device.advertisedName))
+            #if os(iOS)
             .textInputAutocapitalization(.never)
+            #endif
             .autocorrectionDisabled()
           SecureField("Mesh Password", text: $meshPassword, prompt: Text("Factory password"))
           Button("Connect with These Details", systemImage: "key.fill") {

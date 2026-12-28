@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 import Observation
 
 enum LightMode: String, CaseIterable, Identifiable {
@@ -33,7 +32,7 @@ final class LightController {
   enum SoundSource {
     /// Songs played by Glowstrip's music player.
     case music
-    /// The iPhone's microphone, and controllers' own microphones.
+    /// The device's microphone, and controllers' own microphones.
     case microphone
   }
 
@@ -43,7 +42,7 @@ final class LightController {
   private(set) var micStyle = MusicStyle.pulse
   /// Whether playing a song makes the lights follow it.
   private(set) var syncsMusic = true
-  /// Whether strips with a built-in microphone use it, instead of following the iPhone's.
+  /// Whether strips with a built-in microphone use it, instead of following the device's.
   private(set) var usesControllerMic = true
   private(set) var micSensitivity = 0.6
 
@@ -53,7 +52,12 @@ final class LightController {
   /// The person's groups of strips, in their order.
   private(set) var groups: [StripGroup] = []
   @ObservationIgnored private(set) lazy var schedule = ScheduleRunner(lights: self)
+  #if os(iOS)
   @ObservationIgnored private(set) lazy var island = IslandController(lights: self)
+  #else
+  /// Keeps the Mac awake and the effect smooth while one is played from it.
+  @ObservationIgnored private var streamingActivity: (any NSObjectProtocol)?
+  #endif
 
   @ObservationIgnored private var hasInteracted = false
   @ObservationIgnored private var hardwareEffectDevices: Set<UUID> = []
@@ -116,9 +120,12 @@ final class LightController {
       if !self.isMusicSyncing { self.startMusicSync() }
     }
     schedule.start()
+    #if os(iOS)
     IslandCommand.perform = { [weak self] in await self?.perform($0) }
+    #endif
   }
 
+  #if os(iOS)
   /// Carries out a button in the Dynamic Island, even if the app was closed.
   private func perform(_ command: IslandCommand) async {
     switch command {
@@ -134,6 +141,7 @@ final class LightController {
     _ = await deliver(to: targets)
     await island.refresh(fromShortcut: true)
   }
+  #endif
 
   /// Waits until some strips have what was just changed, and returns the ones that got it. Strips that are
   /// still connecting, because the app was closed, get it as soon as they're ready.
@@ -191,7 +199,7 @@ final class LightController {
     return !ready.isEmpty && ready.allSatisfy { controllerMicDevices.contains($0.id) }
   }
 
-  /// Whether an effect is streamed from this iPhone rather than run by the controllers.
+  /// Whether an effect is streamed from this device rather than run by the controllers.
   var isStreamingEffect: Bool {
     guard let effect = activeEffect, !effect.isStatic else { return false }
     return targets.contains { $0.isReady && !hardwareEffectDevices.contains($0.id) } || targets.isEmpty
@@ -357,7 +365,7 @@ final class LightController {
     persist()
   }
 
-  /// Listens with the iPhone's microphone only while a strip needs it.
+  /// Listens with the device's microphone only while a strip needs it.
   private func updateMicrophone() {
     let needsPhoneMic = isMicSyncing && (targets.isEmpty || targets.contains { !controllerMicDevices.contains($0.id) })
     if needsPhoneMic {
@@ -522,8 +530,17 @@ final class LightController {
       effectTask?.cancel()
       effectTask = nil
     }
+    #if os(iOS)
     // Effects played from this iPhone pause when the screen locks, so keep it awake while they run.
     UIApplication.shared.isIdleTimerDisabled = needsLoop
+    #else
+    if needsLoop, streamingActivity == nil {
+      streamingActivity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Playing a light effect")
+    } else if !needsLoop, let activity = streamingActivity {
+      ProcessInfo.processInfo.endActivity(activity)
+      streamingActivity = nil
+    }
+    #endif
   }
 
   private func tick() {
@@ -692,7 +709,9 @@ final class LightController {
 
   /// The microphone stops while the app is in the background, so music effects restart it on return.
   func resumeAfterBackground() {
+    #if os(iOS)
     island.appDidOpen()
+    #endif
     schedule.runDueEvents()
     for device in devices { schedule.storeTimers(in: device, setsClock: true) }
     guard isMicSyncing else { return }

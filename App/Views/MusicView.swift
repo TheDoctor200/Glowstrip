@@ -16,18 +16,21 @@ struct MusicView: View {
     NavigationStack {
       List {
         Section {
-          DeviceBar(onManage: onManageStrips, inset: 16)
+          DeviceBar(onManage: onManageStrips, inset: Platform.listRowInset)
         }
         .listRowInsets(EdgeInsets())
+        .listRowSeparator(Platform.rowSeparators)
         .listRowBackground(Color.clear)
 
         Section {
           NowPlayingPanel()
+            .listRowSeparator(Platform.rowSeparators)
         }
 
         Section {
           Toggle("Sync Lights to Music", isOn: Binding(get: { lights.syncsMusic }, set: { lights.setSyncsMusic($0) }))
-          MusicStylePicker(selection: Binding(get: { lights.musicStyle }, set: { lights.setMusicStyle($0) }))
+          MusicStylePicker(selection: Binding(get: { lights.musicStyle }, set: { lights.setMusicStyle($0) }), inset: Platform.listRowInset)
+            .listRowSeparator(Platform.rowSeparators)
             .listRowInsets(EdgeInsets(top: 10, leading: 0, bottom: 10, trailing: 0))
         } header: {
           Text("Lights")
@@ -42,11 +45,13 @@ struct MusicView: View {
                 AppIcon("Playlist", size: 52)
               }
             } description: {
-              Text("Add songs from your music library or Files, and your strips will pulse along.")
+              Text(Platform.addSongsHint)
             } actions: {
               addMenu
                 .buttonStyle(.borderedProminent)
+                .fixedSize()
             }
+            .frame(maxWidth: .infinity)
           } else {
             ForEach(music.songs) { song in
               SongRow(song: song)
@@ -58,6 +63,7 @@ struct MusicView: View {
               }
             }
           }
+          ListNote(.row, note)
         } header: {
           HStack {
             Text("Songs")
@@ -68,7 +74,7 @@ struct MusicView: View {
             }
           }
         } footer: {
-          Text("Songs streamed in apps like Apple Music or Spotify are protected, so Glowstrip can’t hear them. To sync to those, play them out loud and use Mic.")
+          ListNote(.footer, note)
         }
       }
       .scrollContentBackground(.hidden)
@@ -84,11 +90,9 @@ struct MusicView: View {
       }
       .fileImporter(isPresented: $isImportingFiles, allowedContentTypes: [.audio], allowsMultipleSelection: true) { result in
         guard case let .success(urls) = result else { return }
-        Task {
-          let failed = await music.importFiles(urls)
-          if failed > 0 { notice = "\(failed) file\(failed == 1 ? "" : "s") couldn’t be added." }
-        }
+        add(urls)
       }
+      #if os(iOS)
       .sheet(isPresented: $isPickingFromLibrary) {
         MusicLibraryPicker { items in
           Task {
@@ -100,6 +104,12 @@ struct MusicView: View {
         }
         .ignoresSafeArea()
       }
+      #else
+      .dropDestination(for: URL.self) { urls, _ in
+        add(urls)
+        return true
+      }
+      #endif
       .alert("Some Songs Weren’t Added", isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
         Button("OK", role: .cancel) {}
       } message: {
@@ -108,9 +118,13 @@ struct MusicView: View {
     }
   }
 
+  private var note: String {
+    "Songs streamed in apps like Apple Music or Spotify are protected, so Glowstrip can’t hear them. To sync to those, play them out loud and use Mic."
+  }
+
   private var addMenu: some View {
     Menu {
-      #if !targetEnvironment(simulator)
+      #if os(iOS) && !targetEnvironment(simulator)
       Button("From Music Library", image: .Icons.playlist) { openLibrary() }
       #endif
       Button("From Files", image: .Icons.folder) { isImportingFiles = true }
@@ -119,6 +133,14 @@ struct MusicView: View {
     }
   }
 
+  private func add(_ urls: [URL]) {
+    Task {
+      let failed = await music.importFiles(urls)
+      if failed > 0 { notice = "\(failed) file\(failed == 1 ? "" : "s") couldn’t be added." }
+    }
+  }
+
+  #if os(iOS)
   private func openLibrary() {
     switch MPMediaLibrary.authorizationStatus() {
     case .authorized:
@@ -133,6 +155,7 @@ struct MusicView: View {
       notice = "Allow Glowstrip to use your music library in Settings › Apps › Glowstrip."
     }
   }
+  #endif
 }
 
 /// The song that's playing, with playback controls.
@@ -274,10 +297,16 @@ private struct SongRow: View {
       .contentShape(.rect)
     }
     .buttonStyle(.plain)
+    #if os(macOS)
+    .contextMenu {
+      Button("Remove Song", systemImage: "trash", role: .destructive) { music.remove(song) }
+    }
+    #endif
     .accessibilityAddTraits(isCurrent ? .isSelected : [])
   }
 }
 
+#if os(iOS)
 /// Lets the person choose songs from their music library.
 struct MusicLibraryPicker: UIViewControllerRepresentable {
   var onPick: ([MPMediaItem]) -> Void
@@ -319,6 +348,7 @@ struct MusicLibraryPicker: UIViewControllerRepresentable {
     }
   }
 }
+#endif
 
 /// Chooses how the lights react to sound.
 struct MusicStylePicker: View {
@@ -327,9 +357,9 @@ struct MusicStylePicker: View {
   var inset: CGFloat = 16
 
   var body: some View {
-    ScrollView(.horizontal, showsIndicators: false) {
+    ChipRow {
       GlassEffectContainer(spacing: 8) {
-        HStack(spacing: 8) {
+        ChipStack(spacing: 8) {
           ForEach(MusicStyle.allCases) { style in
             chip(style)
           }
@@ -338,7 +368,6 @@ struct MusicStylePicker: View {
         .padding(.vertical, 4)
       }
     }
-    .scrollClipDisabled()
   }
 
   private func chip(_ style: MusicStyle) -> some View {

@@ -113,7 +113,7 @@ struct ColorInfoRow: View {
     }
     if effect.isStatic { return "Scene" }
     if effect.isRamp { return effect.id == "relax.sleep" ? "Fades out over 30 minutes" : "Brightens over 15 minutes" }
-    return lights.isStreamingEffect ? "Playing from this iPhone" : "Running on your strips"
+    return lights.isStreamingEffect ? "Playing from this \(Platform.device)" : "Running on your strips"
   }
 }
 
@@ -128,8 +128,8 @@ struct SwatchRow: View {
   ]
 
   var body: some View {
-    ScrollView(.horizontal, showsIndicators: false) {
-      HStack(spacing: 10) {
+    ChipRow {
+      ChipStack(spacing: 10) {
         ForEach(Self.quickColors, id: \.name) { item in
           swatch(item.color, name: item.name)
         }
@@ -152,7 +152,6 @@ struct SwatchRow: View {
       .padding(.horizontal, 20)
       .padding(.vertical, 4)
     }
-    .scrollClipDisabled()
   }
 
   private func swatch(_ color: RGB, name: String) -> some View {
@@ -182,9 +181,9 @@ struct WhitePresetRow: View {
   @Environment(LightController.self) private var lights
 
   var body: some View {
-    ScrollView(.horizontal, showsIndicators: false) {
+    ChipRow {
       GlassEffectContainer(spacing: 8) {
-        HStack(spacing: 8) {
+        ChipStack(spacing: 8) {
           ForEach(WhiteScale.presets, id: \.name) { preset in
             presetButton(name: preset.name, kelvin: preset.kelvin)
           }
@@ -193,7 +192,6 @@ struct WhitePresetRow: View {
         .padding(.vertical, 4)
       }
     }
-    .scrollClipDisabled()
   }
 
   private func presetButton(name: String, kelvin: Double) -> some View {
