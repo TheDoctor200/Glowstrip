@@ -46,6 +46,8 @@ Support for the controllers from ELK-BLEDOB down follows public protocol documen
 
 Close the controller's original app before connecting, since most controllers accept only one connection at a time. If a strip doesn't respond, choose its controller type in the strip's settings.
 
+A VPN can interrupt BLE connections (tested on 27.3.1).
+
 New Hao Deng mesh controllers connect by themselves. One that's paired with the Hao Deng app only accepts that account's password. To use it in Glowstrip, choose Restore Factory Setting for it in the Hao Deng app, or switch its power on for 5 seconds and off again, 5 times in a row. Then tap Refresh.
 
 ## Schedules
